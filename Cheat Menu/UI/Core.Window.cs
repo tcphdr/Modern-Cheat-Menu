@@ -532,42 +532,6 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        /*private void DrawItemButton(string itemName, Rect buttonRect)
-        {
-            if (string.IsNullOrEmpty(itemName) || !_itemDictionary.ContainsKey(itemName))
-                return;
-
-            // Get the item ID for this display name
-            string itemId = _itemDictionary[itemName];
-
-            bool isSelected = _selectedItemId == itemId;
-            // Ensure consistent item size with some padding
-            var style = isSelected ? _itemSelectedStyle : _itemButtonStyle;
-            style = style ?? _buttonStyle;
-
-            // Adjust style to ensure text is centered and doesn't overflow
-            style.alignment = TextAnchor.MiddleCenter;
-            style.wordWrap = true;
-
-            if (GUI.Button(buttonRect, itemName, style))
-            {
-                // Set the selected item ID when clicked
-                _selectedItemId = itemId;
-
-                // Reset quantity and slot to defaults
-                _quantityInput = "1";
-                _slotInput = "1";
-
-                // Reset quality to default (Heavenly)
-                _selectedQualityIndex = 4; // Assuming Heavenly is the 5th option
-            }
-
-            if (buttonRect.Contains(Event.current.mousePosition))
-            {
-                ShowItemTooltip(itemName, buttonRect);
-            }
-        }*/
-
         private void DrawItemButton(string itemName, Rect buttonRect)
         {
             if (string.IsNullOrEmpty(itemName) || !_itemDictionary.ContainsKey(itemName))
@@ -576,8 +540,6 @@ namespace Modern_Cheat_Menu
             bool isSelected = _selectedItemId == itemId;
             var style = isSelected ? _itemSelectedStyle : _itemButtonStyle;
             style = style ?? _buttonStyle;
-            style.alignment = TextAnchor.LowerCenter;
-            style.wordWrap = true;
             if (GUI.Button(buttonRect, GUIContent.none, style))
             {
                 _selectedItemId = itemId;
@@ -585,11 +547,11 @@ namespace Modern_Cheat_Menu
                 _slotInput = "1";
                 _selectedQualityIndex = 4;
             }
+            float labelH = 28f;
             if (_itemIcons.TryGetValue(itemId, out var iconTex) && iconTex != null)
             {
                 float pad = 6f;
-                float labelH = 18f;
-                float iconSize = Mathf.Min(buttonRect.width - pad * 2, buttonRect.height - labelH - pad * 2);
+                float iconSize = Mathf.Min(buttonRect.width - pad * 2, buttonRect.height - labelH - pad);
                 Rect iconRect = new Rect(
                     buttonRect.x + (buttonRect.width - iconSize) / 2f,
                                          buttonRect.y + pad,
@@ -598,12 +560,127 @@ namespace Modern_Cheat_Menu
                 );
                 GUI.DrawTexture(iconRect, iconTex, ScaleMode.ScaleToFit, true);
             }
-            Rect labelRect = new Rect(buttonRect.x + 2f, buttonRect.yMax - 20f, buttonRect.width - 4f, 18f);
-            GUI.Label(labelRect, itemName, _labelStyle);
+            Rect labelRect = new Rect(buttonRect.x + 3f, buttonRect.yMax - labelH, buttonRect.width - 6f, labelH - 3f);
+            GUI.Label(labelRect, itemName, _itemNameStyle ?? _labelStyle);
             if (buttonRect.Contains(Event.current.mousePosition))
             {
                 ShowItemTooltip(itemName, buttonRect);
             }
+        }
+
+        /*private void DrawItemCategoryBar(Rect barRect)
+        {
+            if (_itemCategoryStyle == null)
+            {
+                _itemCategoryStyle = new GUIStyle(_buttonStyle ?? GUI.skin.button);
+                _itemCategoryStyle.fontSize = 12;
+                _itemCategoryStyle.alignment = TextAnchor.MiddleCenter;
+                _itemCategoryStyle.wordWrap = false;
+                _itemCategoryStyle.clipping = TextClipping.Overflow;
+                _itemCategoryStyle.padding = new RectOffset(8, 8, 4, 4);
+                _itemCategoryActiveStyle = new GUIStyle(_itemCategoryStyle);
+                if (_buttonActiveTexture != null)
+                    _itemCategoryActiveStyle.normal.background = _buttonActiveTexture;
+            }
+            var present = new List<int> { -1 };
+            var seen = new HashSet<int>();
+            foreach (var kvp in _itemCategories)
+            {
+                int c = (int)kvp.Value;
+                if (seen.Add(c)) present.Add(c);
+            }
+            present.Sort();
+            float spacing = 4f;
+            float barHeight = barRect.height - 16f;
+            var labels = new List<string>(present.Count);
+            var widths = new List<float>(present.Count);
+            float contentW = 0f;
+            foreach (int c in present)
+            {
+                string label = c < 0 ? "All" : ((EItemCategory)c).ToString();
+                float w = Mathf.Max(_itemCategoryStyle.CalcSize(new GUIContent(label)).x + 4f, 52f);
+                labels.Add(label);
+                widths.Add(w);
+                contentW += w + spacing;
+            }
+            Rect viewRect = new Rect(0, 0, Mathf.Max(contentW + 4f, barRect.width), barHeight);
+            _itemCategoryScroll = GUI.BeginScrollView(barRect, _itemCategoryScroll, viewRect, false, false);
+            float x = 0f;
+            for (int i = 0; i < present.Count; i++)
+            {
+                int c = present[i];
+                var style = (c == _selectedItemCategoryIndex) ? _itemCategoryActiveStyle : _itemCategoryStyle;
+                if (GUI.Button(new Rect(x, 0, widths[i], barHeight), labels[i], style))
+                {
+                    _selectedItemCategoryIndex = c;
+                    _itemScrollPosition = Vector2.zero;
+                }
+                x += widths[i] + spacing;
+            }
+            GUI.EndScrollView();
+        }*/
+        private void DrawItemCategoryBar(Rect barRect)
+        {
+            if (_itemCategoryStyle == null)
+            {
+                _itemCategoryStyle = new GUIStyle(_buttonStyle ?? GUI.skin.button);
+                _itemCategoryStyle.fontSize = 12;
+                _itemCategoryStyle.alignment = TextAnchor.MiddleCenter;
+                _itemCategoryStyle.wordWrap = false;
+                _itemCategoryStyle.clipping = TextClipping.Overflow;
+                _itemCategoryStyle.padding = new RectOffset(8, 8, 4, 4);
+                _itemCategoryActiveStyle = new GUIStyle(_itemCategoryStyle);
+                if (_buttonActiveTexture != null)
+                    _itemCategoryActiveStyle.normal.background = _buttonActiveTexture;
+            }
+            var present = new List<int> { -1 };
+            var seen = new HashSet<int>();
+            foreach (var kvp in _itemCategories)
+            {
+                int c = (int)kvp.Value;
+                if (seen.Add(c)) present.Add(c);
+            }
+            present.Sort();
+            float spacing = 4f;
+            float rowSpacing = 4f;
+            float rowHeight = (barRect.height - rowSpacing) / 2f;
+            float x = 0f;
+            int row = 0;
+            for (int i = 0; i < present.Count; i++)
+            {
+                int c = present[i];
+                string label = c < 0 ? "All" : ((EItemCategory)c).ToString();
+                float w = Mathf.Max(_itemCategoryStyle.CalcSize(new GUIContent(label)).x + 4f, 52f);
+                if (x > 0f && x + w > barRect.width)
+                {
+                    x = 0f;
+                    row++;
+                }
+                var style = (c == _selectedItemCategoryIndex) ? _itemCategoryActiveStyle : _itemCategoryStyle;
+                Rect btnRect = new Rect(barRect.x + x, barRect.y + row * (rowHeight + rowSpacing), w, rowHeight);
+                if (GUI.Button(btnRect, label, style))
+                {
+                    _selectedItemCategoryIndex = c;
+                    _itemScrollPosition = Vector2.zero;
+                }
+                x += w + spacing;
+            }
+        }
+
+        private List<string> ApplyCategoryFilter(List<string> items)
+        {
+            if (_selectedItemCategoryIndex < 0)
+                return items;
+            var cat = (EItemCategory)_selectedItemCategoryIndex;
+            var result = new List<string>();
+            foreach (var n in items)
+            {
+                if (_itemDictionary.TryGetValue(n, out var id) &&
+                    _itemCategories.TryGetValue(id, out var c) &&
+                    c == cat)
+                    result.Add(n);
+            }
+            return result;
         }
 
         private Texture2D SpriteToTexture2D(Sprite sprite)
@@ -1400,21 +1477,16 @@ namespace Modern_Cheat_Menu
             {
                 float windowWidth = _windowRect.width - 40f;
                 float windowHeight = _windowRect.height - 150f;
-
-                // Vertical offset to move everything down
                 float verticalOffset = 90f;
 
-                // Add a header panel for the options
                 Rect headerRect = new Rect(20f, 20f + verticalOffset, windowWidth - 40f, 50f);
                 GUI.Box(headerRect, "", _panelStyle);
 
-                // Center and space out the buttons in the header
                 float buttonWidth = 120f;
                 float buttonHeight = 30f;
                 float buttonSpacing = 20f;
                 float startX = headerRect.x + (headerRect.width - (buttonWidth * 3 + buttonSpacing * 2)) / 2;
 
-                // Set Quality Button (first in the row)
                 Rect setQualityRect = new Rect(
                     startX,
                     headerRect.y + (headerRect.height - buttonHeight) / 2,
@@ -1425,12 +1497,10 @@ namespace Modern_Cheat_Menu
                 if (!_itemCache.TryGetValue("qualities", out var qualities)) return;
                 if (GUI.Button(setQualityRect, "Set Quality", _buttonStyle))
                 {
-                    // Convert selected quality index to enum value
                     var quality = (Il2CppScheduleOne.ItemFramework.EQuality)_selectedQualityIndex;
                     SetItemQuality(quality);
                 }
 
-                // Package Item Button (second in the row)
                 Rect packageItemRect = new Rect(
                     setQualityRect.x + buttonWidth + buttonSpacing,
                     setQualityRect.y,
@@ -1443,7 +1513,6 @@ namespace Modern_Cheat_Menu
                     PackageProductCommand(_packageType);
                 }
 
-                // Package Type Button (third in the row)
                 Rect packageTypeRect = new Rect(
                     packageItemRect.x + buttonWidth + buttonSpacing,
                     packageItemRect.y,
@@ -1451,7 +1520,6 @@ namespace Modern_Cheat_Menu
                     buttonHeight
                 );
 
-                // Toggle between baggie/jar on click
                 string packageTypeText = _packageType == "baggie" ? "Type: Baggie" : "Type: Jar";
                 if (GUI.Button(packageTypeRect, packageTypeText, _buttonStyle))
                 {
@@ -1459,12 +1527,14 @@ namespace Modern_Cheat_Menu
                     ShowNotification("Package Type", $"Set to {_packageType}", NotificationType.Info);
                 }
 
-                // Search Bar - moved down for better spacing
-                float searchBarY = headerRect.y + headerRect.height + 20f;
+                //Rect categoryBarRect = new Rect(20f, headerRect.yMax + 8f, windowWidth - 40f, 34f);
+                Rect categoryBarRect = new Rect(20f, headerRect.yMax + 8f, windowWidth - 40f, 72f);
+                DrawItemCategoryBar(categoryBarRect);
+
+                float searchBarY = categoryBarRect.yMax + 20f;
                 Rect searchRect = new Rect(20f, searchBarY, windowWidth - 40f, 30f);
                 GUI.Label(new Rect(searchRect.x, searchRect.y - 25f, 100f, 25f), "Search:", _labelStyle);
 
-                // Use custom text field for search
                 if (!_textFields.TryGetValue("itemSearch", out var searchField))
                 {
                     searchField = new CustomTextField(_itemSearchText, _searchBoxStyle ?? GUI.skin.textField);
@@ -1472,42 +1542,38 @@ namespace Modern_Cheat_Menu
                 }
                 _itemSearchText = searchField.Draw(searchRect);
 
-                // Item Grid Scroll View - adjusted position to account for new header
                 float scrollViewY = searchRect.y + searchRect.height + 20f;
                 Rect scrollViewRect = new Rect(
                     20f,
                     scrollViewY,
                     windowWidth - 40f,
-                    windowHeight - (scrollViewY - verticalOffset) - 120f // Adjust height to fit
+                    windowHeight - (scrollViewY - verticalOffset) - 120f
                 );
 
-                // Calculate dynamic content height based on filtered items
                 if (!_itemCache.TryGetValue("items", out var allItems)) return;
 
                 var filteredItems = allItems
                 .Where(item => string.IsNullOrEmpty(_itemSearchText) ||
                 item.IndexOf(_itemSearchText, StringComparison.OrdinalIgnoreCase) >= 0)
                 .ToList();
+                filteredItems = ApplyCategoryFilter(filteredItems);
 
                 const float itemSize = 100f;
                 const float spacing = 25;
                 int columns = Mathf.FloorToInt((scrollViewRect.width - spacing) / (itemSize + spacing));
-                columns = Mathf.Max(columns, 5); // Force 5 columns
+                columns = Mathf.Max(columns, 5);
 
-                // Calculate total rows and content height
                 int totalRows = Mathf.CeilToInt((float)filteredItems.Count / columns);
                 float contentHeight = totalRows * (itemSize + spacing) + spacing;
 
-                // Create content rect with calculated height
                 Rect contentRect = new Rect(0f, 0f, scrollViewRect.width - 20f, contentHeight);
 
-                // Begin scroll view with dynamic content height
                 _itemScrollPosition = GUI.BeginScrollView(
                     scrollViewRect,
                     _itemScrollPosition,
                     contentRect,
-                    false,  // Horizontal scrolling
-                    true    // Vertical scrolling
+                    false,
+                    true
                 );
 
                 float yPos = 0f;
@@ -1528,13 +1594,11 @@ namespace Modern_Cheat_Menu
                         string itemName = filteredItems[index];
                         DrawItemButton(itemName, itemRect);
                     }
-
                     yPos += itemSize + spacing;
                 }
 
                 GUI.EndScrollView();
 
-                // Item Details Panel
                 if (!string.IsNullOrEmpty(_selectedItemId))
                 {
                     Rect detailsRect = new Rect(
@@ -1546,14 +1610,12 @@ namespace Modern_Cheat_Menu
 
                     GUI.Box(detailsRect, "", _panelStyle);
 
-                    // Selected Item Label
                     GUI.Label(
                         new Rect(detailsRect.x + 10f, detailsRect.y + 10f, 200f, 25f),
                               "Selected Item: " + GetDisplayNameFromId(_selectedItemId),
                               _labelStyle
                     );
 
-                    // Quantity Input
                     GUI.Label(
                         new Rect(detailsRect.x + 10f, detailsRect.y + 40f, 100f, 25f),
                               "Quantity:",
@@ -1571,15 +1633,11 @@ namespace Modern_Cheat_Menu
                     int quantity = 1;
                     if (!int.TryParse(_quantityInput, out quantity))
                     {
-                        // Invalid input - reset to default
                         quantity = 1;
                         _quantityInput = "1";
                     }
-
-                    // Ensure minimum quantity of 1
                     quantity = Math.Max(quantity, 1);
 
-                    // Slot Input
                     GUI.Label(
                         new Rect(detailsRect.x + 250f, detailsRect.y + 40f, 100f, 25f),
                               "Slot:",
@@ -1594,25 +1652,21 @@ namespace Modern_Cheat_Menu
                     }
                     _slotInput = slotField.Draw(slotRect);
 
-                    // Quality Selection
                     if (qualities != null)
                     {
                         float qualityX = detailsRect.x + 10f;
                         for (int i = 0; i < qualities.Count; i++)
                         {
                             Rect qualityRect = new Rect(qualityX, detailsRect.y + 70f, 80f, 25f);
-
                             var style = i == _selectedQualityIndex ? _itemSelectedStyle : _itemButtonStyle;
                             if (GUI.Button(qualityRect, qualities[i], style ?? _buttonStyle))
                             {
                                 _selectedQualityIndex = i;
                             }
-
                             qualityX += 90f;
                         }
                     }
 
-                    // Spawn Button - Now we have plenty of space for it
                     Rect spawnRect = new Rect(
                         detailsRect.x + detailsRect.width - 130f,
                         detailsRect.y + detailsRect.height - 40f,
@@ -1622,16 +1676,11 @@ namespace Modern_Cheat_Menu
 
                     if (GUI.Button(spawnRect, "Spawn Item", _buttonStyle))
                     {
-                        // Get the quantity
                         if (!int.TryParse(_quantityInput, out quantity) || quantity < 1)
                         {
                             quantity = 1;
                         }
-
-                        // Convert selected quality index to enum value
                         var quality = (Il2CppScheduleOne.ItemFramework.EQuality)_selectedQualityIndex;
-
-                        // Use the console command approach
                         SpawnItemViaConsole(_selectedItemId, quantity, quality);
                     }
                 }

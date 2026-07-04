@@ -174,6 +174,14 @@ namespace Modern_Cheat_Menu
                 _labelStyle.alignment = TextAnchor.MiddleLeft;
                 _labelStyle.padding = new RectOffset(5, 5, 2, 2);
 
+                // Item Styles
+                _itemNameStyle = new GUIStyle(_labelStyle);
+                _itemNameStyle.fontSize = 10;
+                _itemNameStyle.alignment = TextAnchor.UpperCenter;
+                _itemNameStyle.wordWrap = true;
+                _itemNameStyle.clipping = TextClipping.Clip;
+                _itemNameStyle.padding = new RectOffset(2, 2, 0, 0);
+
                 // Category styles
                 _categoryButtonStyle = new GUIStyle(_buttonStyle);
                 _categoryButtonActiveStyle = new GUIStyle(_buttonStyle);

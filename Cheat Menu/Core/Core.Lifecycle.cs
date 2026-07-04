@@ -31,16 +31,30 @@ namespace Modern_Cheat_Menu
         // Add dictionary for text fields
         private Dictionary<string, CustomTextField> _textFields = new Dictionary<string, CustomTextField>();
 
-        // Categories and commands
+        // Commands
         private List<CommandCategory> _categories = new List<CommandCategory>();
+
+        // Items
         private Dictionary<string, string> _itemDictionary = new Dictionary<string, string>();
         private Dictionary<string, Texture2D> _itemIcons = new Dictionary<string, Texture2D>();
-        private Dictionary<string, List<string>> _vehicleCache = new Dictionary<string, List<string>>();
         private Dictionary<string, List<string>> _itemCache = new Dictionary<string, List<string>>();
         private Dictionary<string, bool> _qualitySupportCache = new Dictionary<string, bool>();
         private Dictionary<string, List<string>> _itemQualityCache = new Dictionary<string, List<string>>();
+        private Dictionary<string, EItemCategory> _itemCategories = new Dictionary<string, EItemCategory>();
+        private int _selectedItemCategoryIndex = -1;
+        private Vector2 _itemCategoryScroll = Vector2.zero;
+        private GUIStyle _itemNameStyle;
+        private GUIStyle _itemCategoryStyle;
+        private GUIStyle _itemCategoryActiveStyle;
 
+
+        // Vehicles
+        private Dictionary<string, List<string>> _vehicleCache = new Dictionary<string, List<string>>();
+
+        // Network
         private Il2CppFishySteamworks.Server.ServerSocket _discoveredServerSocket;
+
+        // Keybinds & Menu
         private MelonPreferences_Category _keybindCategory;
         private MelonPreferences_Entry<string> _menuToggleKeyEntry;
         private MelonPreferences_Entry<string> _explosionKeyEntry;
@@ -764,6 +778,22 @@ namespace Modern_Cheat_Menu
                         }
 
                         var baseDef = itemDefinition.TryCast<Il2CppScheduleOne.Core.Items.Framework.BaseItemDefinition>();
+                        if (baseDef != null)
+                        {
+                            _itemCategories[itemId] = baseDef.Category;
+                            if (baseDef.Icon != null)
+                            {
+                                Texture2D iconTex = SpriteToTexture2D(baseDef.Icon);
+                                if (iconTex != null)
+                                    _itemIcons[itemId] = iconTex;
+                            }
+                        }
+                        else
+                        {
+                            LoggerInstance.Warning($"No icon cast for {itemId} (TryCast returned {(baseDef == null ? "null" : "def, null icon")})");
+                        }
+
+                        /*var baseDef = itemDefinition.TryCast<Il2CppScheduleOne.Core.Items.Framework.BaseItemDefinition>();
                         if (baseDef != null && baseDef.Icon != null)
                         {
                             Texture2D iconTex = SpriteToTexture2D(baseDef.Icon);
@@ -773,7 +803,7 @@ namespace Modern_Cheat_Menu
                         else
                         {
                             LoggerInstance.Warning($"No icon cast for {itemId} (TryCast returned {(baseDef == null ? "null" : "def, null icon")})");
-                        }
+                        }*/
 
                         if (!string.IsNullOrEmpty(itemId) && !string.IsNullOrEmpty(itemName))
                         {

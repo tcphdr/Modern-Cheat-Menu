@@ -532,7 +532,7 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        private void DrawItemButton(string itemName, Rect buttonRect)
+        /*private void DrawItemButton(string itemName, Rect buttonRect)
         {
             if (string.IsNullOrEmpty(itemName) || !_itemDictionary.ContainsKey(itemName))
                 return;
@@ -565,6 +565,73 @@ namespace Modern_Cheat_Menu
             if (buttonRect.Contains(Event.current.mousePosition))
             {
                 ShowItemTooltip(itemName, buttonRect);
+            }
+        }*/
+
+        private void DrawItemButton(string itemName, Rect buttonRect)
+        {
+            if (string.IsNullOrEmpty(itemName) || !_itemDictionary.ContainsKey(itemName))
+                return;
+            string itemId = _itemDictionary[itemName];
+            bool isSelected = _selectedItemId == itemId;
+            var style = isSelected ? _itemSelectedStyle : _itemButtonStyle;
+            style = style ?? _buttonStyle;
+            style.alignment = TextAnchor.LowerCenter;
+            style.wordWrap = true;
+            if (GUI.Button(buttonRect, GUIContent.none, style))
+            {
+                _selectedItemId = itemId;
+                _quantityInput = "1";
+                _slotInput = "1";
+                _selectedQualityIndex = 4;
+            }
+            if (_itemIcons.TryGetValue(itemId, out var iconTex) && iconTex != null)
+            {
+                float pad = 6f;
+                float labelH = 18f;
+                float iconSize = Mathf.Min(buttonRect.width - pad * 2, buttonRect.height - labelH - pad * 2);
+                Rect iconRect = new Rect(
+                    buttonRect.x + (buttonRect.width - iconSize) / 2f,
+                                         buttonRect.y + pad,
+                                         iconSize,
+                                         iconSize
+                );
+                GUI.DrawTexture(iconRect, iconTex, ScaleMode.ScaleToFit, true);
+            }
+            Rect labelRect = new Rect(buttonRect.x + 2f, buttonRect.yMax - 20f, buttonRect.width - 4f, 18f);
+            GUI.Label(labelRect, itemName, _labelStyle);
+            if (buttonRect.Contains(Event.current.mousePosition))
+            {
+                ShowItemTooltip(itemName, buttonRect);
+            }
+        }
+
+        private Texture2D SpriteToTexture2D(Sprite sprite)
+        {
+            if (sprite == null) return null;
+            try
+            {
+                Texture2D srcTex = sprite.texture;
+                if (srcTex == null) return null;
+                Rect tr = sprite.textureRect;
+                int w = Mathf.RoundToInt(tr.width);
+                int h = Mathf.RoundToInt(tr.height);
+                if (w <= 0 || h <= 0) return null;
+                RenderTexture rt = RenderTexture.GetTemporary(srcTex.width, srcTex.height, 0, RenderTextureFormat.ARGB32);
+                Graphics.Blit(srcTex, rt);
+                RenderTexture prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                Texture2D result = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                result.ReadPixels(new Rect(tr.x, tr.y, w, h), 0, 0);
+                result.Apply();
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                LoggerInstance.Error($"SpriteToTexture2D failed: {ex.Message}");
+                return null;
             }
         }
 

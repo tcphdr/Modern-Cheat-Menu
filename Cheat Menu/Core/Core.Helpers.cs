@@ -7,6 +7,21 @@ namespace Modern_Cheat_Menu
 {
     public partial class Core
     {
+        private readonly HashSet<string> _itemBlacklist = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "brick",
+            "defaultweed",
+            "launderingstation"
+        };
+
+        private bool IsBlacklistedItem(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return true;
+            if (_itemBlacklist.Contains(itemId)) return true;
+            if (itemId.EndsWith("_effects", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         private Il2CppFishySteamworks.Server.ServerSocket FindBestServerSocket()
         {
             try

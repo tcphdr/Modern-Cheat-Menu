@@ -34,6 +34,7 @@ namespace Modern_Cheat_Menu
         // Categories and commands
         private List<CommandCategory> _categories = new List<CommandCategory>();
         private Dictionary<string, string> _itemDictionary = new Dictionary<string, string>();
+        private Dictionary<string, Texture2D> _itemIcons = new Dictionary<string, Texture2D>();
         private Dictionary<string, List<string>> _vehicleCache = new Dictionary<string, List<string>>();
         private Dictionary<string, List<string>> _itemCache = new Dictionary<string, List<string>>();
         private Dictionary<string, bool> _qualitySupportCache = new Dictionary<string, bool>();
@@ -707,6 +708,9 @@ namespace Modern_Cheat_Menu
                         string itemId = itemDefinition.ID;
                         string itemName = itemDefinition.Name;
 
+                        if (IsBlacklistedItem(itemId))
+                            continue;
+
                         // Determine if thQis is a quality item
                         bool isQualityItem = false;
                         List<string> supportedQualities = null;
@@ -757,6 +761,18 @@ namespace Modern_Cheat_Menu
                                 // For now, we'll use all quality levels, but this could be refined based on the product type
                                 supportedQualities = qualityNames;
                             }
+                        }
+
+                        var baseDef = itemDefinition.TryCast<Il2CppScheduleOne.Core.Items.Framework.BaseItemDefinition>();
+                        if (baseDef != null && baseDef.Icon != null)
+                        {
+                            Texture2D iconTex = SpriteToTexture2D(baseDef.Icon);
+                            if (iconTex != null)
+                                _itemIcons[itemId] = iconTex;
+                        }
+                        else
+                        {
+                            LoggerInstance.Warning($"No icon cast for {itemId} (TryCast returned {(baseDef == null ? "null" : "def, null icon")})");
                         }
 
                         if (!string.IsNullOrEmpty(itemId) && !string.IsNullOrEmpty(itemName))

@@ -49,12 +49,9 @@ namespace Modern_Cheat_Menu
         // Static fields to be used across the class
         private static KeyCode _currentMenuToggleKey = KeyCode.F10;
         private static KeyCode _currentExplosionAtCrosshairKey = KeyCode.LeftAlt;
-
         private KeyCode CurrentMenuToggleKey => _currentMenuToggleKey;
         private KeyCode CurrentExplosionAtCrosshairKey => _currentExplosionAtCrosshairKey;
-
         private Vector2 _playerScrollPosition = Vector2.zero;
-
         private Vector2 _settingsScrollPosition = Vector2.zero;
 
         // UI settings
@@ -105,6 +102,8 @@ namespace Modern_Cheat_Menu
         private bool _npcsPacifiedEnabled = false;
         private object _pacifyNPCsCoroutine = null;
         private bool _forceCrosshairAlwaysVisible = false;
+        private bool _explosionAtCrosshairEnabled = true;
+        private MelonPreferences_Entry<bool> _explosionEnabledEntry;
 
         // Free camera settings
         private bool _freeCamEnabled = false;
@@ -397,7 +396,7 @@ namespace Modern_Cheat_Menu
             }
 
             // Disable explosion key if we're in freecam mode as well as when the menu is open
-            if (!((_freeCamEnabled) || (_uiVisible)))
+            if (_explosionAtCrosshairEnabled && !((_freeCamEnabled) || (_uiVisible)))
             {
                 if (Input.GetKeyDown(CurrentExplosionAtCrosshairKey))
                 {
@@ -538,22 +537,17 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                // Create or get the settings category
                 _settingsCategory = MelonPreferences.CreateCategory("CheatMenu_Settings");
-
-                // UI Settings
                 _uiScaleEntry = _settingsCategory.CreateEntry("UIScale", 1.0f, "UI Scale", "Scale factor for the cheat menu UI");
                 _uiOpacityEntry = _settingsCategory.CreateEntry("UIOpacity", 0.95f, "UI Opacity", "Opacity level for the cheat menu UI");
                 _enableAnimationsEntry = _settingsCategory.CreateEntry("EnableAnimations", true, "Enable Animations", "Toggle animations in the cheat menu");
                 _enableGlowEntry = _settingsCategory.CreateEntry("EnableGlow", true, "Enable Glow Effects", "Toggle glow effects in the cheat menu");
                 _enableBlurEntry = _settingsCategory.CreateEntry("EnableBlur", true, "Enable Background Blur", "Toggle background blur in the cheat menu");
                 _darkThemeEntry = _settingsCategory.CreateEntry("DarkTheme", true, "Dark Theme", "Use dark theme for the cheat menu");
+                _explosionEnabledEntry = _settingsCategory.CreateEntry("ExplosionEnabled", true, "Explosion At Crosshair", "Enable the explosion-at-crosshair keybind feature");
                 _menuPosXEntry = _settingsCategory.CreateEntry("MenuPosX", 20f, is_hidden: true);
                 _menuPosYEntry = _settingsCategory.CreateEntry("MenuPosY", 20f, is_hidden: true);
-
-                // Load all settings
                 LoadSettings();
-
                 LoggerInstance.Msg("Settings system initialized successfully.");
             }
             catch (Exception ex)
@@ -567,15 +561,13 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                // Load UI settings
                 _uiScale = _uiScaleEntry.Value;
                 _uiOpacity = _uiOpacityEntry.Value;
                 _enableAnimations = _enableAnimationsEntry.Value;
                 _enableGlow = _enableGlowEntry.Value;
                 _enableBlur = _enableBlurEntry.Value;
                 _darkTheme = _darkThemeEntry.Value;
-
-                // Load window position - ADD THIS
+                _explosionAtCrosshairEnabled = _explosionEnabledEntry.Value;
                 if (_menuPosXEntry != null && _menuPosYEntry != null)
                 {
                     LoggerInstance.Msg($"Loading saved window position: X={_menuPosXEntry.Value}, Y={_menuPosYEntry.Value}");
@@ -586,19 +578,13 @@ namespace Modern_Cheat_Menu
                 {
                     LoggerInstance.Error("Menu position entries are null! Cannot load position.");
                 }
-
-                // Apply screen bounds checking
                 if (_windowRect.x < 0 || _windowRect.x > Screen.width - 100 || _windowRect.y < 0 || _windowRect.y > Screen.height - 100)
                 {
-                    // Log detailed debug information
                     LoggerInstance.Error($"Menu position out of bounds! Debug info:");
                     LoggerInstance.Error($"Screen resolution: {Screen.width}x{Screen.height}, DPI: {Screen.dpi}");
                     LoggerInstance.Error($"Saved position: X={_windowRect.x}, Y={_windowRect.y}, Width={_windowRect.width}, Height={_windowRect.height}");
-
-                    // Reset to default (center of screen)
                     _windowRect.x = (Screen.width - _windowRect.width) / 2;
                     _windowRect.y = (Screen.height - _windowRect.height) / 2;
-
                     LoggerInstance.Msg($"Repositioned menu to center: X={_windowRect.x}, Y={_windowRect.y}");
                 }
                 UpdateKeybinds();
@@ -613,24 +599,20 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                // Save UI settings
                 _uiScaleEntry.Value = _uiScale;
                 _uiOpacityEntry.Value = _uiOpacity;
                 _enableAnimationsEntry.Value = _enableAnimations;
                 _enableGlowEntry.Value = _enableGlow;
                 _enableBlurEntry.Value = _enableBlur;
                 _darkThemeEntry.Value = _darkTheme;
-
-                // Save all categories
+                _explosionEnabledEntry.Value = _explosionAtCrosshairEnabled;
                 _settingsCategory.SaveToFile();
                 _keybindCategory.SaveToFile();
-
                 if (_menuPosXEntry != null && _menuPosYEntry != null)
                 {
                     _menuPosXEntry.Value = _windowRect.x;
                     _menuPosYEntry.Value = _windowRect.y;
                 }
-
                 ShowNotification("Settings", "Settings saved successfully", NotificationType.Success);
             }
             catch (Exception ex)

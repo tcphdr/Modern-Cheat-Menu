@@ -658,9 +658,20 @@ namespace Modern_Cheat_Menu
                 GUILayout.BeginHorizontal();
                 _darkTheme = GUILayout.Toggle(_darkTheme, "Dark Theme", GUILayout.Width(200));
                 GUILayout.EndHorizontal();
-
                 GUILayout.EndVertical();
+                GUILayout.Space(15);
 
+                GUILayout.BeginVertical(_panelStyle);
+                GUILayout.Label("Features", _subHeaderStyle ?? _labelStyle);
+                GUILayout.BeginHorizontal();
+                bool newExplosionState = GUILayout.Toggle(_explosionAtCrosshairEnabled, "Explosion At Crosshair", GUILayout.Width(200));
+                if (newExplosionState != _explosionAtCrosshairEnabled)
+                {
+                    _explosionAtCrosshairEnabled = newExplosionState;
+                    ShowNotification("Feature", newExplosionState ? "Explosion at crosshair enabled" : "Explosion at crosshair disabled", NotificationType.Info);
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.EndVertical();
                 GUILayout.Space(15);
 
                 // Keybind Settings Section

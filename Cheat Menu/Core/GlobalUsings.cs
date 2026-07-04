@@ -54,3 +54,4 @@ global using Il2CppFluffyUnderware.Curvy.Generator;
 global using static Il2CppScheduleOne.Console;
 global using static Il2CppScheduleOne.GameInput;
 global using static Il2CppSystem.Net.ServicePointManager;
+global using EItemCategory = Il2CppScheduleOne.Core.Items.Framework.EItemCategory;

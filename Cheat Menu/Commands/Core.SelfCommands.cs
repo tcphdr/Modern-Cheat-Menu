@@ -142,7 +142,7 @@ namespace Modern_Cheat_Menu
                         if (playerHealth != null)
                         {
                             // Set health to maximum using native method
-                            playerHealth.SetHealth(PlayerHealth.MAX_HEALTH);
+                            playerHealth.SetHealth(PlayerHealth.MaxHealth);
 
                             // Revive player if not alive using native method
                             if (!playerHealth.IsAlive)
@@ -158,7 +158,7 @@ namespace Modern_Cheat_Menu
                             playerHealth.SetAfflictedWithLethalEffect(false);
 
                             // Optional: Recover health
-                            playerHealth.RecoverHealth(PlayerHealth.HEALTH_RECOVERY_PER_MINUTE);
+                            playerHealth.RecoverHealth(PlayerHealth.HealthRecoveryPerMinute);
 
                             // Prevent death events
                             if (playerHealth.onDie != null)
@@ -424,7 +424,7 @@ namespace Modern_Cheat_Menu
                 var cmd = new Il2CppScheduleOne.Console.GiveXP();
                 cmd.Execute(commandList);
 
-                ShowNotification("XP", $"Changed by ${amount}", NotificationType.Success);
+                ShowNotification("XP", $"Changed by {amount}", NotificationType.Success);
             }
             catch (System.Exception ex)
             {

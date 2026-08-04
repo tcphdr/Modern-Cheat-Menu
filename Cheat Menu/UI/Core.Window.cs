@@ -3,11 +3,6 @@
  * Core.Window.cs
  */
 
-/*
- * Modern Cheat Menu
- * Core.Window.cs
- */
-
 namespace Modern_Cheat_Menu
 {
     public class CustomTextField
@@ -169,6 +164,19 @@ namespace Modern_Cheat_Menu
         private Vector2 _playerMapDragStartOffset;
         private Dictionary<string, Color> _playerColors = new Dictionary<string, Color>();
 
+        private GUIStyle GetTextureStyle(Texture tex)
+        {
+            if (_textureStyles.TryGetValue(tex, out var cached) && cached != null)
+                return cached;
+            var style = new GUIStyle();
+            style.normal.background = tex as Texture2D;
+            style.border = new RectOffset(0, 0, 0, 0);
+            style.padding = new RectOffset(0, 0, 0, 0);
+            style.margin = new RectOffset(0, 0, 0, 0);
+            _textureStyles[tex] = style;
+            return style;
+        }
+
 
         private void ToggleUI(bool visible)
         {
@@ -294,6 +302,48 @@ namespace Modern_Cheat_Menu
                 }
                 Event.current.Use();
             }
+        }
+
+        private void SafeDrawTexture(Rect rect, Texture tex, ScaleMode mode = ScaleMode.StretchToFill, bool alphaBlend = true)
+        {
+            if (tex == null)
+                return;
+
+            if (!_drawTextureStubbed)
+            {
+                try
+                {
+                    GUI.DrawTexture(rect, tex, mode, alphaBlend);
+                    return;
+                }
+                catch (NotSupportedException)
+                {
+                    _drawTextureStubbed = true;
+                    LoggerInstance.Warning("[Draw] GUI.DrawTexture is stubbed, falling back to GUI.Box");
+                }
+            }
+
+            Rect target = rect;
+            if (mode != ScaleMode.StretchToFill && tex.width > 0 && tex.height > 0)
+            {
+                float texAspect = (float)tex.width / tex.height;
+                float rectAspect = rect.width / rect.height;
+                if (mode == ScaleMode.ScaleToFit)
+                {
+                    if (texAspect > rectAspect)
+                    {
+                        float h = rect.width / texAspect;
+                        target = new Rect(rect.x, rect.y + (rect.height - h) / 2f, rect.width, h);
+                    }
+                    else
+                    {
+                        float w = rect.height * texAspect;
+                        target = new Rect(rect.x + (rect.width - w) / 2f, rect.y, w, rect.height);
+                    }
+                }
+            }
+
+            GUI.Box(target, GUIContent.none, GetTextureStyle(tex));
         }
 
         private Texture2D CreateReadableTexture(Texture sourceTexture)
@@ -558,7 +608,7 @@ namespace Modern_Cheat_Menu
                                          iconSize,
                                          iconSize
                 );
-                GUI.DrawTexture(iconRect, iconTex, ScaleMode.ScaleToFit, true);
+                SafeDrawTexture(iconRect, iconTex, ScaleMode.ScaleToFit, true);
             }
             Rect labelRect = new Rect(buttonRect.x + 3f, buttonRect.yMax - labelH, buttonRect.width - 6f, labelH - 3f);
             GUI.Label(labelRect, itemName, _itemNameStyle ?? _labelStyle);
@@ -568,57 +618,6 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        /*private void DrawItemCategoryBar(Rect barRect)
-        {
-            if (_itemCategoryStyle == null)
-            {
-                _itemCategoryStyle = new GUIStyle(_buttonStyle ?? GUI.skin.button);
-                _itemCategoryStyle.fontSize = 12;
-                _itemCategoryStyle.alignment = TextAnchor.MiddleCenter;
-                _itemCategoryStyle.wordWrap = false;
-                _itemCategoryStyle.clipping = TextClipping.Overflow;
-                _itemCategoryStyle.padding = new RectOffset(8, 8, 4, 4);
-                _itemCategoryActiveStyle = new GUIStyle(_itemCategoryStyle);
-                if (_buttonActiveTexture != null)
-                    _itemCategoryActiveStyle.normal.background = _buttonActiveTexture;
-            }
-            var present = new List<int> { -1 };
-            var seen = new HashSet<int>();
-            foreach (var kvp in _itemCategories)
-            {
-                int c = (int)kvp.Value;
-                if (seen.Add(c)) present.Add(c);
-            }
-            present.Sort();
-            float spacing = 4f;
-            float barHeight = barRect.height - 16f;
-            var labels = new List<string>(present.Count);
-            var widths = new List<float>(present.Count);
-            float contentW = 0f;
-            foreach (int c in present)
-            {
-                string label = c < 0 ? "All" : ((EItemCategory)c).ToString();
-                float w = Mathf.Max(_itemCategoryStyle.CalcSize(new GUIContent(label)).x + 4f, 52f);
-                labels.Add(label);
-                widths.Add(w);
-                contentW += w + spacing;
-            }
-            Rect viewRect = new Rect(0, 0, Mathf.Max(contentW + 4f, barRect.width), barHeight);
-            _itemCategoryScroll = GUI.BeginScrollView(barRect, _itemCategoryScroll, viewRect, false, false);
-            float x = 0f;
-            for (int i = 0; i < present.Count; i++)
-            {
-                int c = present[i];
-                var style = (c == _selectedItemCategoryIndex) ? _itemCategoryActiveStyle : _itemCategoryStyle;
-                if (GUI.Button(new Rect(x, 0, widths[i], barHeight), labels[i], style))
-                {
-                    _selectedItemCategoryIndex = c;
-                    _itemScrollPosition = Vector2.zero;
-                }
-                x += widths[i] + spacing;
-            }
-            GUI.EndScrollView();
-        }*/
         private void DrawItemCategoryBar(Rect barRect)
         {
             if (_itemCategoryStyle == null)
@@ -1086,7 +1085,7 @@ namespace Modern_Cheat_Menu
 
                             // 1. Draw subtle 1px border
                             GUI.color = new Color(0.1f, 0.1f, 0.1f, 1f); // Dark gray border
-                            GUI.DrawTexture(new Rect(
+                            SafeDrawTexture(new Rect(
                                 healthBarRect.x - 1,
                                 healthBarRect.y - 1,
                                 healthBarRect.width + 2,
@@ -1095,10 +1094,10 @@ namespace Modern_Cheat_Menu
 
                             // 2. Draw background
                             GUI.color = new Color(0.25f, 0.25f, 0.25f, 1f); // Medium gray background
-                            GUI.DrawTexture(healthBarRect, Texture2D.whiteTexture);
+                            SafeDrawTexture(healthBarRect, Texture2D.whiteTexture);
 
                             // 3. Draw slim health fill (4px height = 66% of container)
-                            float healthPercent = playerInfo.Health.CurrentHealth / (float)PlayerHealth.MAX_HEALTH;
+                            float healthPercent = playerInfo.Health.CurrentHealth / (float)PlayerHealth.MaxHealth;
                             Rect fillRect = new Rect(
                                 healthBarRect.x,
                                 healthBarRect.y + 1, // Center vertically
@@ -1108,7 +1107,7 @@ namespace Modern_Cheat_Menu
 
                             Color healthColor = Color.Lerp(Color.red, Color.green, healthPercent);
                             GUI.color = healthColor;
-                            GUI.DrawTexture(fillRect, Texture2D.whiteTexture);
+                            SafeDrawTexture(fillRect, Texture2D.whiteTexture);
                             GUI.color = Color.white;
                         }
 
@@ -1237,7 +1236,7 @@ namespace Modern_Cheat_Menu
             }
             catch (Exception ex)
             {
-                LoggerInstance.Error($"Error in DrawOnlinePlayers: {ex.Message}");
+                LoggerInstance.Error($"Error in DrawOnlinePlayers: {ex}");
             }
         }
 
@@ -1823,7 +1822,7 @@ namespace Modern_Cheat_Menu
 
                     // Player card background - solid black for better contrast
                     GUI.color = new Color(0.1f, 0.1f, 0.15f, 1.0f);
-                    GUI.DrawTexture(playerRect, Texture2D.whiteTexture);
+                    SafeDrawTexture(playerRect, Texture2D.whiteTexture);
                     GUI.color = Color.white;
 
                     // Player name
@@ -1874,7 +1873,7 @@ namespace Modern_Cheat_Menu
                         GUI.Box(healthBarRect, "", GUI.skin.box);
 
                         // Calculate percentage based on integer values to avoid any decimal issues
-                        float healthPercent = (int)playerHealth.CurrentHealth / (float)(int)PlayerHealth.MAX_HEALTH;
+                        float healthPercent = (int)playerHealth.CurrentHealth / (float)(int)PlayerHealth.MaxHealth;
                         Rect fillRect = new Rect(
                             healthBarRect.x + 2,
                             healthBarRect.y + 2,
@@ -1885,7 +1884,7 @@ namespace Modern_Cheat_Menu
                         // Better color gradient from red to green
                         Color healthColor = Color.Lerp(Color.red, Color.green, healthPercent);
                         GUI.color = healthColor;
-                        GUI.DrawTexture(fillRect, Texture2D.whiteTexture);
+                        SafeDrawTexture(fillRect, Texture2D.whiteTexture);
                         GUI.color = Color.white;
                     }
 

@@ -22,6 +22,61 @@ namespace Modern_Cheat_Menu
             return false;
         }
 
+        private List<T> FindAllOfType<T>() where T : Il2CppObjectBase
+        {
+            var results = new List<T>();
+            try
+            {
+                var objects = Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<T>());
+                if (objects == null)
+                    return results;
+                for (int i = 0; i < objects.Length; i++)
+                {
+                    var cast = objects[i] == null ? null : objects[i].TryCast<T>();
+                    if (cast != null)
+                        results.Add(cast);
+                }
+            }
+            catch (Exception ex)
+            {
+                LoggerInstance.Error($"FindAllOfType<{typeof(T).Name}> failed: {ex.GetType().Name}: {ex.Message}");
+            }
+            return results;
+        }
+
+        private T FindFirstOfType<T>() where T : Il2CppObjectBase
+        {
+            var all = FindAllOfType<T>();
+            return all.Count > 0 ? all[0] : null;
+        }
+
+        private NetworkObject FindPlayerNetworkObject()
+        {
+            if (_cachedPlayerObject != null &&
+                Time.time - _lastWeaponCheckTime < WEAPON_CACHE_INTERVAL)
+            {
+                return _cachedPlayerObject;
+            }
+
+            _lastWeaponCheckTime = Time.time;
+
+            foreach (var obj in FindAllOfType<NetworkObject>())
+            {
+                if (obj == null || obj.gameObject == null)
+                    continue;
+                if (obj.gameObject.name.Contains("Player") ||
+                    obj.name.Contains("Player") ||
+                    obj.name.Contains(SystemInfo.deviceName))
+                {
+                    _cachedPlayerObject = obj;
+                    return _cachedPlayerObject;
+                }
+            }
+
+            LoggerInstance.Error("No player NetworkObject found!");
+            return null;
+        }
+
         private Il2CppFishySteamworks.Server.ServerSocket FindBestServerSocket()
         {
             try
@@ -130,17 +185,17 @@ namespace Modern_Cheat_Menu
 
         private PlayerHealth GetPlayerHealth(Il2CppScheduleOne.PlayerScripts.Player player)
         {
+            if (player == null)
+                return null;
             try
             {
-                if (player != null)
-                {
-                    // Try to get the health component directly
-                    return player.GetComponent<PlayerHealth>();
-                }
+                var component = player.GetComponent(Il2CppInterop.Runtime.Il2CppType.Of<PlayerHealth>());
+                if (component != null)
+                    return component.TryCast<PlayerHealth>();
             }
             catch (Exception ex)
             {
-                LoggerInstance.Error($"Error getting player health: {ex.Message}");
+                LoggerInstance.Error($"GetPlayerHealth failed for {player.name}: {ex.GetType().Name}: {ex.Message}");
             }
             return null;
         }
@@ -374,7 +429,7 @@ namespace Modern_Cheat_Menu
                     var playerHealth = GetPlayerHealth(localPlayer);
                     if (playerHealth != null)
                     {
-                        debugInfo.AppendLine($"Health: {playerHealth.CurrentHealth}/{PlayerHealth.MAX_HEALTH}");
+                        debugInfo.AppendLine($"Health: {playerHealth.CurrentHealth}/{PlayerHealth.MaxHealth}");
                         debugInfo.AppendLine($"Is Alive: {playerHealth.IsAlive}");
                     }
 

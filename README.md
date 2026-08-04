@@ -1,7 +1,7 @@
 # Modern Cheat Menu
 
 **Version**: 2.0.6
-**Author**: darkness  
+**Author**: darkness 
 **Target Game**: Schedule I (by TVGS)  
 **Mod Loader**: MelonLoader  
 **Frameworks**: UniverseLib, Il2CppInterop, Harmony

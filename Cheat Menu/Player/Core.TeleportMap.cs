@@ -7,6 +7,43 @@ namespace Modern_Cheat_Menu
 {
     public partial class Core
     {
+        private bool ResolveMapBounds()
+        {
+            if (_mapBoundsResolved)
+                return true;
+
+            GameObject origin = null;
+            GameObject edge = null;
+            var gameObjects = Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<GameObject>());
+            if (gameObjects == null)
+                return false;
+
+            for (int i = 0; i < gameObjects.Length; i++)
+            {
+                var go = gameObjects[i]?.TryCast<GameObject>();
+                if (go == null || go.name == null)
+                    continue;
+                if (origin == null && go.name == "Map_OriginPoint")
+                    origin = go;
+                else if (edge == null && go.name == "Map_EdgePoint")
+                    edge = go;
+                if (origin != null && edge != null)
+                    break;
+            }
+
+            if (origin == null || edge == null)
+            {
+                LoggerInstance.Error($"[MapBounds] origin={(origin == null ? "missing" : "found")} edge={(edge == null ? "missing" : "found")}");
+                return false;
+            }
+
+            _mapOriginWorld = origin.transform.position;
+            _mapEdgeWorld = edge.transform.position;
+            _mapBoundsResolved = true;
+            LoggerInstance.Msg($"[MapBounds] origin={_mapOriginWorld} edge={_mapEdgeWorld}");
+            return true;
+        }
+
         private void InitializePredefinedTeleports()
         {
             _predefinedTeleports.Clear();
@@ -94,7 +131,7 @@ namespace Modern_Cheat_Menu
 
                 // Draw background
                 GUI.color = new Color(0.1f, 0.1f, 0.12f, 1f);
-                GUI.DrawTexture(strictMapContainer, Texture2D.whiteTexture);
+                SafeDrawTexture(strictMapContainer, Texture2D.whiteTexture);
                 GUI.color = Color.white;
 
                 if (_mapTexture != null)
@@ -142,7 +179,7 @@ namespace Modern_Cheat_Menu
                     );
 
                     // Draw the map texture
-                    GUI.DrawTexture(adjustedDisplayRect, _mapTexture, ScaleMode.StretchToFill);
+                    SafeDrawTexture(adjustedDisplayRect, _mapTexture, ScaleMode.StretchToFill);
 
                     // Draw regions and other map elements - adjusted for clipping
                     DrawMapElementsClipped(adjustedDisplayRect);
@@ -250,7 +287,7 @@ namespace Modern_Cheat_Menu
 
                 //// Draw a red dot
                 //GUI.color = Color.red;
-                //GUI.DrawTexture(markerRect, Texture2D.whiteTexture);
+                //SafeDrawTexture(markerRect, Texture2D.whiteTexture);
                 //GUI.color = Color.white;
             }
         }
@@ -525,7 +562,6 @@ namespace Modern_Cheat_Menu
             RaycastHit hit;
 
             // Use a proper layer mask for ground detection
-            // Adjust these layer names based on your actual project's layer setup
             int groundLayer = LayerMask.GetMask("Ground", "Terrain", "Default");
 
             // Perform the raycast
@@ -552,46 +588,34 @@ namespace Modern_Cheat_Menu
 
             try
             {
-                // Get the map instance
-                var mapInstance = Map.Instance;
-                if (mapInstance == null)
+                var sprite = ResolveMapSprite();
+                if (sprite == null || sprite.texture == null)
                 {
-                    LoggerInstance.Error("Map instance not found!");
+                    LoggerInstance.Error("[TeleportMap] no map sprite available");
                     _isCapturingMap = false;
                     yield break;
                 }
 
-                // Try to get map texture from the phone's MapApp
-                Texture2D mapTexture = null;
-
-                // Find MapApp instance
-                var mapApp = Resources.FindObjectsOfTypeAll<Il2CppScheduleOne.UI.Phone.Map.MapApp>()
-                .FirstOrDefault();
-
-                if (mapApp != null)
+                var readable = CreateReadableTexture(sprite.texture);
+                if (readable == null)
                 {
-                    // Check if any of the map sprites are available
-                    if (mapApp.MainMapSprite != null && mapApp.MainMapSprite.texture != null)
-                    {
-
-                        mapTexture = CreateReadableTexture(mapApp.MainMapSprite.texture);
-                    }
-                }
-                // If we found a map texture, use it
-                if (mapTexture != null)
-                {
-                    _mapTexture = mapTexture;
+                    LoggerInstance.Error("[TeleportMap] CreateReadableTexture returned null");
+                    _isCapturingMap = false;
+                    yield break;
                 }
 
-                _mapTexture.Apply();
+                readable.hideFlags = HideFlags.HideAndDontSave;
+                _mapTexture = readable;
+                _playerMapTexture = readable;
+                _playerMapInitialized = true;
+
                 InitializePredefinedTeleports();
                 _mapInitialized = true;
-
+                //LoggerInstance.Msg($"[TeleportMap] captured '{sprite.name}' ({readable.width}x{readable.height})");
             }
             catch (Exception ex)
             {
-                LoggerInstance.Error($"Error capturing map: {ex.Message}");
-                LoggerInstance.Error($"Stack trace: {ex.StackTrace}");
+                LoggerInstance.Error($"Error capturing map: {ex}");
             }
 
             _isCapturingMap = false;

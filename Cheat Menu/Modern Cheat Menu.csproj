@@ -28,7 +28,7 @@
         </PropertyGroup>
 
         <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
-            <GameDir>/home/arthas/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Schedule I</GameDir>
+            <GameDir>/home/arthas/.local/share/Steam/steamapps/common/Schedule I/</GameDir>
         </PropertyGroup>
 
         <PropertyGroup>

@@ -7,11 +7,59 @@ namespace Modern_Cheat_Menu
 {
     public partial class Core
     {
+        private static readonly string[] MapSpriteNames = { "Map_Full", "DesertMap" };
+
+        private Sprite ResolveMapSprite()
+        {
+            Sprite fromApp = null;
+            foreach (var app in FindAllOfType<Il2CppScheduleOne.UI.Phone.Map.MapApp>())
+            {
+                if (app == null)
+                    continue;
+                var sp = app.MainMapSprite;
+                //LoggerInstance.Msg($"[MapSprite] MapApp '{app.name}' MainMapSprite={(sp == null ? "null" : sp.name)}");
+                if (sp != null && fromApp == null)
+                    fromApp = sp;
+            }
+            if (fromApp != null)
+                return fromApp;
+
+            var sprites = Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Sprite>());
+            if (sprites == null)
+            {
+                LoggerInstance.Error("[MapSprite] sprite enumeration returned null");
+                return null;
+            }
+
+            foreach (string wanted in MapSpriteNames)
+            {
+                for (int i = 0; i < sprites.Length; i++)
+                {
+                    var sp = sprites[i]?.TryCast<Sprite>();
+                    if (sp != null && string.Equals(sp.name, wanted, StringComparison.Ordinal))
+                    {
+                        //LoggerInstance.Msg($"[MapSprite] resolved by asset name '{wanted}' ({sp.rect.width}x{sp.rect.height})");
+                        return sp;
+                    }
+                }
+            }
+
+            LoggerInstance.Error("[MapSprite] no candidate found");
+            return null;
+        }
+
+        private Texture2D ResolveMapTexture()
+        {
+            var sprite = ResolveMapSprite();
+            if (sprite == null || sprite.texture == null)
+                return null;
+            return CreateReadableTexture(sprite.texture);
+        }
+
         private void InitializePlayerMap()
         {
             try
             {
-                // Try to use existing map texture if available
                 if (_mapTexture != null)
                 {
                     _playerMapTexture = _mapTexture;
@@ -19,27 +67,32 @@ namespace Modern_Cheat_Menu
                     return;
                 }
 
-                // Otherwise try to capture from the game
-                var mapApp = Resources.FindObjectsOfTypeAll<Il2CppScheduleOne.UI.Phone.Map.MapApp>()
-                .FirstOrDefault();
+                var sprite = ResolveMapSprite();
+                if (sprite == null || sprite.texture == null)
+                {
+                    LoggerInstance.Error("[PlayerMap] no map sprite available, will retry");
+                    _playerMapInitialized = false;
+                    return;
+                }
 
-                if (mapApp != null && mapApp.MainMapSprite != null && mapApp.MainMapSprite.texture != null)
+                var readable = CreateReadableTexture(sprite.texture);
+                if (readable == null)
                 {
-                    _playerMapTexture = CreateReadableTexture(mapApp.MainMapSprite.texture);
-                    _playerMapInitialized = true;
+                    LoggerInstance.Error("[PlayerMap] CreateReadableTexture returned null, will retry");
+                    _playerMapInitialized = false;
+                    return;
                 }
-                else
-                {
-                    // Create fallback texture if map cannot be obtained
-                    _playerMapTexture = new Texture2D(1, 1);
-                    _playerMapTexture.SetPixel(0, 0, new Color(0.2f, 0.2f, 0.3f));
-                    _playerMapTexture.Apply();
-                    _playerMapInitialized = true;
-                }
+
+                readable.hideFlags = HideFlags.HideAndDontSave;
+                _playerMapTexture = readable;
+                _mapTexture = readable;
+                _playerMapInitialized = true;
+                //LoggerInstance.Msg($"[PlayerMap] initialized from '{sprite.name}' ({readable.width}x{readable.height})");
             }
             catch (Exception ex)
             {
-                LoggerInstance.Error($"Error initializing player map: {ex.Message}");
+                LoggerInstance.Error($"Error initializing player map: {ex}");
+                _playerMapInitialized = false;
             }
         }
 
@@ -78,7 +131,7 @@ namespace Modern_Cheat_Menu
 
                 // Draw background
                 GUI.color = new Color(0.1f, 0.1f, 0.15f, 1f);
-                GUI.DrawTexture(innerMapRect, Texture2D.whiteTexture);
+                SafeDrawTexture(innerMapRect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
 
                 // Initialize map if needed
@@ -132,7 +185,7 @@ namespace Modern_Cheat_Menu
                     );
 
                     // Draw map texture
-                    GUI.DrawTexture(adjustedDisplayRect, _playerMapTexture, ScaleMode.StretchToFill);
+                    SafeDrawTexture(adjustedDisplayRect, _playerMapTexture, ScaleMode.StretchToFill);
 
                     // Draw player markers - adjusted for clipping
                     foreach (var playerInfo in _onlinePlayers)
@@ -204,7 +257,7 @@ namespace Modern_Cheat_Menu
 
                 // Solid black background
                 GUI.color = new Color(0, 0, 0, 1f);
-                GUI.DrawTexture(legendRect, Texture2D.whiteTexture);
+                SafeDrawTexture(legendRect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
 
                 // Add "Legend" header
@@ -232,7 +285,7 @@ namespace Modern_Cheat_Menu
 
                 Rect youMarkerRect = new Rect(legendRect.x + 15, legendRect.y + 30, 15, 15);
                 GUI.color = Color.white;
-                GUI.DrawTexture(youMarkerRect, Texture2D.whiteTexture);
+                SafeDrawTexture(youMarkerRect, Texture2D.whiteTexture);
 
                 // Others marker
                 Rect othersLabelRect = new Rect(legendRect.x + 40, legendRect.y + 50, 60, 20);
@@ -240,7 +293,7 @@ namespace Modern_Cheat_Menu
 
                 Rect othersMarkerRect = new Rect(legendRect.x + 15, legendRect.y + 50, 15, 15);
                 GUI.color = Color.red;
-                GUI.DrawTexture(othersMarkerRect, Texture2D.whiteTexture);
+                SafeDrawTexture(othersMarkerRect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
             catch (Exception ex)
@@ -263,7 +316,7 @@ namespace Modern_Cheat_Menu
 
                 // Solid black background
                 GUI.color = new Color(0, 0, 0, 1f);
-                GUI.DrawTexture(controlsRect, Texture2D.whiteTexture);
+                SafeDrawTexture(controlsRect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
 
                 // Zoom indicator
@@ -331,25 +384,25 @@ namespace Modern_Cheat_Menu
 
                 // Draw shadow for better visibility
                 GUI.color = new Color(0, 0, 0, 0.5f);
-                GUI.DrawTexture(new Rect(markerRect.x + 1, markerRect.y + 1, markerRect.width, markerRect.height),
+                SafeDrawTexture(new Rect(markerRect.x + 1, markerRect.y + 1, markerRect.width, markerRect.height),
                                 Texture2D.whiteTexture);
 
                 // Draw marker in player color
                 GUI.color = color;
-                GUI.DrawTexture(markerRect, Texture2D.whiteTexture);
+                SafeDrawTexture(markerRect, Texture2D.whiteTexture);
 
                 // For local player, add white border
                 if (isLocal)
                 {
                     GUI.color = Color.white;
                     // Top
-                    GUI.DrawTexture(new Rect(markerRect.x - 1, markerRect.y - 1, markerRect.width + 2, 1), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(markerRect.x - 1, markerRect.y - 1, markerRect.width + 2, 1), Texture2D.whiteTexture);
                     // Bottom
-                    GUI.DrawTexture(new Rect(markerRect.x - 1, markerRect.y + markerRect.height, markerRect.width + 2, 1), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(markerRect.x - 1, markerRect.y + markerRect.height, markerRect.width + 2, 1), Texture2D.whiteTexture);
                     // Left
-                    GUI.DrawTexture(new Rect(markerRect.x - 1, markerRect.y - 1, 1, markerRect.height + 2), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(markerRect.x - 1, markerRect.y - 1, 1, markerRect.height + 2), Texture2D.whiteTexture);
                     // Right
-                    GUI.DrawTexture(new Rect(markerRect.x + markerRect.width, markerRect.y - 1, 1, markerRect.height + 2), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(markerRect.x + markerRect.width, markerRect.y - 1, 1, markerRect.height + 2), Texture2D.whiteTexture);
                 }
 
                 // Reset color
@@ -371,18 +424,18 @@ namespace Modern_Cheat_Menu
 
                     // Background
                     GUI.color = new Color(0, 0, 0.15f, 0.9f);
-                    GUI.DrawTexture(tooltipRect, Texture2D.whiteTexture);
+                    SafeDrawTexture(tooltipRect, Texture2D.whiteTexture);
 
                     // Border
                     GUI.color = color;
                     // Top
-                    GUI.DrawTexture(new Rect(tooltipRect.x, tooltipRect.y, tooltipRect.width, 1), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(tooltipRect.x, tooltipRect.y, tooltipRect.width, 1), Texture2D.whiteTexture);
                     // Bottom
-                    GUI.DrawTexture(new Rect(tooltipRect.x, tooltipRect.y + tooltipRect.height - 1, tooltipRect.width, 1), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(tooltipRect.x, tooltipRect.y + tooltipRect.height - 1, tooltipRect.width, 1), Texture2D.whiteTexture);
                     // Left
-                    GUI.DrawTexture(new Rect(tooltipRect.x, tooltipRect.y, 1, tooltipRect.height), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(tooltipRect.x, tooltipRect.y, 1, tooltipRect.height), Texture2D.whiteTexture);
                     // Right
-                    GUI.DrawTexture(new Rect(tooltipRect.x + tooltipRect.width - 1, tooltipRect.y, 1, tooltipRect.height), Texture2D.whiteTexture);
+                    SafeDrawTexture(new Rect(tooltipRect.x + tooltipRect.width - 1, tooltipRect.y, 1, tooltipRect.height), Texture2D.whiteTexture);
 
                     GUI.color = Color.white;
 
@@ -531,29 +584,44 @@ namespace Modern_Cheat_Menu
             return zoomedRect;
         }
 
+        // private Vector2 WorldToMapPosition(Vector3 worldPos)
+        // {
+        //     try
+        //     {
+        //         // Using the same conversion method from your teleport code
+        //         Vector2 _mapDimensions = new Vector2(2048f, 2048f);
+        //         float _scaleFactor = 5.006356f;
+        //
+        //         // Calculate normalized map coordinates (0-1 range)
+        //         float normalizedX = (worldPos.x * _scaleFactor / _mapDimensions.x) + 0.5f;
+        //         float normalizedZ = 0.5f - (worldPos.z * _scaleFactor / _mapDimensions.y);
+        //
+        //         // Clamp to valid range
+        //         normalizedX = Mathf.Clamp01(normalizedX);
+        //         normalizedZ = Mathf.Clamp01(normalizedZ);
+        //
+        //         return new Vector2(normalizedX, normalizedZ);
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         LoggerInstance.Error($"Error converting world to map position: {ex.Message}");
+        //         return new Vector2(0.5f, 0.5f); // Default to center of map
+        //     }
+        // }
+
         private Vector2 WorldToMapPosition(Vector3 worldPos)
         {
-            try
-            {
-                // Using the same conversion method from your teleport code
-                Vector2 _mapDimensions = new Vector2(2048f, 2048f);
-                float _scaleFactor = 5.006356f;
+            if (!ResolveMapBounds())
+                return new Vector2(0.5f, 0.5f);
 
-                // Calculate normalized map coordinates (0-1 range)
-                float normalizedX = (worldPos.x * _scaleFactor / _mapDimensions.x) + 0.5f;
-                float normalizedZ = 0.5f - (worldPos.z * _scaleFactor / _mapDimensions.y);
+            float spanX = _mapEdgeWorld.x - _mapOriginWorld.x;
+            float spanZ = _mapEdgeWorld.z - _mapOriginWorld.z;
+            if (Mathf.Approximately(spanX, 0f) || Mathf.Approximately(spanZ, 0f))
+                return new Vector2(0.5f, 0.5f);
 
-                // Clamp to valid range
-                normalizedX = Mathf.Clamp01(normalizedX);
-                normalizedZ = Mathf.Clamp01(normalizedZ);
-
-                return new Vector2(normalizedX, normalizedZ);
-            }
-            catch (Exception ex)
-            {
-                LoggerInstance.Error($"Error converting world to map position: {ex.Message}");
-                return new Vector2(0.5f, 0.5f); // Default to center of map
-            }
+            float u = (worldPos.x - _mapOriginWorld.x) / spanX;
+            float v = (worldPos.z - _mapOriginWorld.z) / spanZ;
+            return new Vector2(Mathf.Clamp01(u), Mathf.Clamp01(1f - v));
         }
     }
 }

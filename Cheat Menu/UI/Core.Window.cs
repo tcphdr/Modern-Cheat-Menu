@@ -1499,11 +1499,13 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                float windowWidth = _windowRect.width - 40f;
-                float windowHeight = _windowRect.height - 150f;
-                float verticalOffset = 90f;
+                // Layout fills the window: equal side margins, item list takes the remaining height.
+                const float margin = 20f;
+                const float detailsHeight = 105f;
+                float contentWidth = _windowRect.width - margin * 2f;
+                bool hasSelection = !string.IsNullOrEmpty(_selectedItemId);
 
-                Rect headerRect = new Rect(20f, 20f + verticalOffset, windowWidth - 40f, 50f);
+                Rect headerRect = new Rect(margin, 110f, contentWidth, 50f);
                 GUI.Box(headerRect, "", _panelStyle);
 
                 float buttonWidth = 120f;
@@ -1544,20 +1546,19 @@ namespace Modern_Cheat_Menu
                     buttonHeight
                 );
 
-                string packageTypeText = _packageType == "baggie" ? "Type: Baggie" : "Type: Jar";
-                if (GUI.Button(packageTypeRect, packageTypeText, _buttonStyle))
+                if (GUI.Button(packageTypeRect, $"Type: {GetPackageTypeLabel(_packageType)}", _buttonStyle))
                 {
-                    _packageType = _packageType == "baggie" ? "jar" : "baggie";
-                    ShowNotification("Package Type", $"Set to {_packageType}", NotificationType.Info);
+                    int next = (Array.IndexOf(PackageTypes, _packageType) + 1) % PackageTypes.Length;
+                    _packageType = PackageTypes[next];
+                    ShowNotification("Package Type", $"Set to {GetPackageTypeLabel(_packageType)}", NotificationType.Info);
                 }
 
-                //Rect categoryBarRect = new Rect(20f, headerRect.yMax + 8f, windowWidth - 40f, 34f);
-                Rect categoryBarRect = new Rect(20f, headerRect.yMax + 8f, windowWidth - 40f, 72f);
+                Rect categoryBarRect = new Rect(margin, headerRect.yMax + 8f, contentWidth, 72f);
                 DrawItemCategoryBar(categoryBarRect);
 
-                float searchBarY = categoryBarRect.yMax + 20f;
-                Rect searchRect = new Rect(20f, searchBarY, windowWidth - 40f, 30f);
-                GUI.Label(new Rect(searchRect.x, searchRect.y - 25f, 100f, 25f), "Search:", _labelStyle);
+                Rect searchLabelRect = new Rect(margin, categoryBarRect.yMax + 10f, 60f, 30f);
+                GUI.Label(searchLabelRect, "Search:", _labelStyle);
+                Rect searchRect = new Rect(searchLabelRect.xMax + 5f, searchLabelRect.y, contentWidth - searchLabelRect.width - 5f, 30f);
 
                 if (!_textFields.TryGetValue("itemSearch", out var searchField))
                 {
@@ -1566,13 +1567,9 @@ namespace Modern_Cheat_Menu
                 }
                 _itemSearchText = searchField.Draw(searchRect);
 
-                float scrollViewY = searchRect.y + searchRect.height + 20f;
-                Rect scrollViewRect = new Rect(
-                    20f,
-                    scrollViewY,
-                    windowWidth - 40f,
-                    windowHeight - (scrollViewY - verticalOffset) - 120f
-                );
+                float scrollViewY = searchRect.yMax + 10f;
+                float listBottom = _windowRect.height - margin - (hasSelection ? detailsHeight + 10f : 0f);
+                Rect scrollViewRect = new Rect(margin, scrollViewY, contentWidth, Mathf.Max(listBottom - scrollViewY, 100f));
 
                 if (!_itemCache.TryGetValue("items", out var allItems)) return;
 
@@ -1582,15 +1579,18 @@ namespace Modern_Cheat_Menu
                 .ToList();
                 filteredItems = ApplyCategoryFilter(filteredItems);
 
-                const float itemSize = 100f;
-                const float spacing = 25;
-                int columns = Mathf.FloorToInt((scrollViewRect.width - spacing) / (itemSize + spacing));
-                columns = Mathf.Max(columns, 5);
+                // Stretch cells so each row spans the full width (20px reserved for the scrollbar).
+                const float minItemWidth = 100f;
+                const float itemHeight = 110f;
+                const float spacing = 12f;
+                float rowWidth = scrollViewRect.width - 20f;
+                int columns = Mathf.Max(1, Mathf.FloorToInt((rowWidth + spacing) / (minItemWidth + spacing)));
+                float itemWidth = (rowWidth - spacing * (columns - 1)) / columns;
 
                 int totalRows = Mathf.CeilToInt((float)filteredItems.Count / columns);
-                float contentHeight = totalRows * (itemSize + spacing) + spacing;
+                float contentHeight = Mathf.Max(totalRows * (itemHeight + spacing) - spacing, 0f);
 
-                Rect contentRect = new Rect(0f, 0f, scrollViewRect.width - 20f, contentHeight);
+                Rect contentRect = new Rect(0f, 0f, rowWidth, contentHeight);
 
                 // Scroll view hit tests aren't clipped: outside the view, the mouse maps onto hidden rows.
                 _itemListHovered = scrollViewRect.Contains(Event.current.mousePosition);
@@ -1611,29 +1611,19 @@ namespace Modern_Cheat_Menu
                         int index = i + j;
                         if (index >= filteredItems.Count) break;
 
-                        Rect itemRect = new Rect(
-                            j * (itemSize + spacing),
-                                                 yPos,
-                                                 itemSize,
-                                                 itemSize
-                        );
+                        Rect itemRect = new Rect(j * (itemWidth + spacing), yPos, itemWidth, itemHeight);
 
                         string itemName = filteredItems[index];
                         DrawItemButton(itemName, itemRect);
                     }
-                    yPos += itemSize + spacing;
+                    yPos += itemHeight + spacing;
                 }
 
                 GUI.EndScrollView();
 
-                if (!string.IsNullOrEmpty(_selectedItemId))
+                if (hasSelection)
                 {
-                    Rect detailsRect = new Rect(
-                        20f,
-                        windowHeight - 100f + verticalOffset,
-                        windowWidth - 40f,
-                        90f
-                    );
+                    Rect detailsRect = new Rect(margin, _windowRect.height - margin - detailsHeight, contentWidth, detailsHeight);
 
                     GUI.Box(detailsRect, "", _panelStyle);
 

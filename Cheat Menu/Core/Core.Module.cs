@@ -227,6 +227,8 @@ namespace Modern_Cheat_Menu
         private float _lastWeaponCheckTime = 0f;
         private const float WEAPON_CACHE_INTERVAL = 1f; // Check weapon cache every second
         private string _packageType = "baggie";
+        // Packaging item IDs, cycled by the package type button.
+        private static readonly string[] PackageTypes = { "baggie", "jar", "brick" };
 
         private GameObject mapTeleportObject;
         private Texture2D _mapTexture;

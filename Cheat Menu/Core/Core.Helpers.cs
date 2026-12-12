@@ -101,10 +101,23 @@ namespace Modern_Cheat_Menu
             }
         }
 
+        // PlayerInput.m_InputActive is not touched: while false, PlayerInput drops action messages,
+        // and a dropped press/release can leave GameInput's button state inverted.
         private void togglePlayerControllable(bool controllable)
         {
             try
             {
+                // Mask gameplay input while the menu is open (see Core.InputPatch.cs).
+                SetGameInputBlocked(!controllable);
+
+                var camera = Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance;
+
+                // Not registered via AddActiveUIElement: with it, the game's PackageProduct reported
+                // no product equipped (likely cause), breaking held-item features.
+                // Another game UI is still open (phone, inventory, etc.), it owns the controls.
+                if (controllable && camera != null && camera.activeUIElements.Count > 0)
+                    return;
+
                 // Toggle cursor state.
                 if (controllable == false && _uiVisible == true)
                 {
@@ -118,9 +131,9 @@ namespace Modern_Cheat_Menu
                 }
 
                 // Toggle camera look controls
-                if (Il2CppScheduleOne.PlayerScripts.PlayerCamera.instance != null)
+                if (camera != null)
                 {
-                    Il2CppScheduleOne.PlayerScripts.PlayerCamera.instance.SetCanLook(controllable);
+                    camera.SetCanLook(controllable);
                 }
 
                 // Toggle player movement
@@ -128,19 +141,6 @@ namespace Modern_Cheat_Menu
                 {
                     Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = controllable;
                 }
-
-                // Toggle input system
-                if (Il2CppScheduleOne.GameInput.Instance != null &&
-                    Il2CppScheduleOne.GameInput.Instance.PlayerInput != null)
-                {
-                    Il2CppScheduleOne.GameInput.Instance.PlayerInput.m_InputActive = controllable;
-                }
-
-                // Toggle inventory system
-                //if(PlayerSingleton<PlayerInventory>.Instance != null)
-                //{
-                //    PlayerSingleton<PlayerInventory>.Instance.SetInventoryEnabled(controllable);
-                //}
             }
             catch (System.Exception ex)
             {

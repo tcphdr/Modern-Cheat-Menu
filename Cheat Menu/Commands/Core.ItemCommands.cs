@@ -12,14 +12,16 @@ namespace Modern_Cheat_Menu
             bool success = false;
             Exception caughtException = null;
 
-            // Initial add item command
-            var addList = new Il2CppSystem.Collections.Generic.List<string>();
-            addList.Add(itemId);
-            addList.Add(quantity.ToString());
-
             try
             {
-                new Il2CppScheduleOne.Console.AddItemToInventoryCommand().Execute(addList);
+                // The console command has no quality argument, so quality items are added directly.
+                if (!TryAddQualityItem(itemId, quantity, quality))
+                {
+                    var addList = new Il2CppSystem.Collections.Generic.List<string>();
+                    addList.Add(itemId);
+                    addList.Add(quantity.ToString());
+                    new Il2CppScheduleOne.Console.AddItemToInventoryCommand().Execute(addList);
+                }
             }
             catch (Exception ex)
             {
@@ -45,38 +47,100 @@ namespace Modern_Cheat_Menu
             }
         }
 
+        // Returns false if the item has no quality, leaving it to the console command.
+        private bool TryAddQualityItem(string itemId, int quantity, Il2CppScheduleOne.ItemFramework.EQuality quality)
+        {
+            var definition = Il2CppScheduleOne.Registry.GetItem(itemId);
+            var inventory = PlayerSingleton<PlayerInventory>.Instance;
+            if (definition == null || inventory == null)
+                return false;
+
+            var probe = definition.GetDefaultInstance(1);
+            if (probe == null || probe.TryCast<Il2CppScheduleOne.ItemFramework.QualityItemInstance>() == null)
+                return false;
+
+            // Split into stacks so no instance exceeds the item's stack limit.
+            int stackLimit = Math.Max(1, definition.StackLimit);
+            int remaining = quantity;
+            while (remaining > 0)
+            {
+                int count = Math.Min(remaining, stackLimit);
+                var instance = definition.GetDefaultInstance(count);
+                if (!inventory.CanItemFitInInventory(instance, count))
+                {
+                    ShowNotification("Spawn Item", "Inventory is full", NotificationType.Warning);
+                    break;
+                }
+
+                instance.TryCast<Il2CppScheduleOne.ItemFramework.QualityItemInstance>().SetQuality(quality);
+                inventory.AddItemToInventory(instance);
+                remaining -= count;
+            }
+
+            return true;
+        }
+
         // Updated spawn caller
         private void SpawnItemViaConsole(string itemId, int quantity, Il2CppScheduleOne.ItemFramework.EQuality quality)
         {
             MelonCoroutines.Start(SpawnItemViaConsoleCoroutine(itemId, quantity, quality));
         }
 
-        // For UI buttons (called from buttons in the UI)
+        private static string GetPackageTypeLabel(string packageType)
+        {
+            return string.IsNullOrEmpty(packageType) ? "" : char.ToUpper(packageType[0]) + packageType.Substring(1);
+        }
+
+        // Packages the held product stack. Done directly: the console command only supports baggie/jar.
         private void PackageProductCommand(string packageType)
         {
             try
             {
-                if (string.IsNullOrEmpty(_selectedItemId))
+                var inventory = PlayerSingleton<PlayerInventory>.Instance;
+                var slot = inventory != null ? inventory.equippedSlot : null;
+                var product = slot != null && slot.ItemInstance != null
+                    ? slot.ItemInstance.TryCast<Il2CppScheduleOne.Product.ProductItemInstance>()
+                    : null;
+
+                if (product == null)
                 {
-                    ShowNotification("Package Product", "No item selected", NotificationType.Warning);
+                    ShowNotification("Package Product", "Hold a product to package it", NotificationType.Warning);
                     return;
                 }
 
-                // Validate package type
-                if (packageType != "baggie" && packageType != "jar")
+                var packaging = Il2CppScheduleOne.Registry.GetItem(packageType)?.TryCast<Il2CppScheduleOne.Product.Packaging.PackagingDefinition>();
+                if (packaging == null)
                 {
-                    packageType = "baggie"; // Default to baggie
+                    ShowNotification("Package Product", $"Unknown packaging: {packageType}", NotificationType.Error);
+                    return;
                 }
 
-                // Create a parameter list for the command
-                var args = new Il2CppSystem.Collections.Generic.List<string>();
-                args.Add(packageType);
+                // Work in base units so already-packaged stacks convert correctly.
+                int unitsPerItem = product.AppliedPackaging != null ? product.AppliedPackaging.Quantity : 1;
+                int totalUnits = product.Quantity * unitsPerItem;
+                int packages = totalUnits / packaging.Quantity;
+                int leftover = totalUnits % packaging.Quantity;
 
-                // Execute the PackageProduct command
-                var cmd = new Il2CppScheduleOne.Console.PackageProduct();
-                cmd.Execute(args);
+                if (packages == 0)
+                {
+                    ShowNotification("Package Product", $"A {packageType} needs {packaging.Quantity} units, holding {totalUnits}", NotificationType.Warning);
+                    return;
+                }
 
-                ShowNotification("Package Product", $"Item packaged in {packageType}", NotificationType.Success);
+                var packaged = product.GetCopy(packages).TryCast<Il2CppScheduleOne.Product.ProductItemInstance>();
+                packaged.SetPackaging(packaging);
+                slot.SetStoredItem(packaged, false);
+
+                // Units that don't fill a whole package go back to the inventory unpackaged.
+                if (leftover > 0)
+                {
+                    var rest = product.GetCopy(leftover).TryCast<Il2CppScheduleOne.Product.ProductItemInstance>();
+                    rest.SetPackaging(null);
+                    inventory.AddItemToInventory(rest);
+                }
+
+                string leftoverText = leftover > 0 ? $", {leftover} left over" : "";
+                ShowNotification("Package Product", $"Packaged into {packages} {packageType}(s){leftoverText}", NotificationType.Success);
             }
             catch (System.Exception ex)
             {

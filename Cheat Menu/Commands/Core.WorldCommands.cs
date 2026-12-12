@@ -28,13 +28,6 @@ namespace Modern_Cheat_Menu
                     Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = false;
                 }
 
-                // Toggle input system
-                if (Il2CppScheduleOne.GameInput.Instance != null &&
-                    Il2CppScheduleOne.GameInput.Instance.PlayerInput != null)
-                {
-                    Il2CppScheduleOne.GameInput.Instance.PlayerInput.m_InputActive = true;
-                }
-
                 Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance.SetFreeCam(_freeCamEnabled);
 
                 ShowNotification("Free Camera", _freeCamEnabled ? "Enabled" : "Disabled", _freeCamEnabled ? NotificationType.Success : NotificationType.Info);

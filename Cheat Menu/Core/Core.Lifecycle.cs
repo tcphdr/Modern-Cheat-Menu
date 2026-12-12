@@ -37,6 +37,7 @@ namespace Modern_Cheat_Menu
                 InitializeKeybindConfig();
                 InitializeSettingsSystem();
                 InitializeHwidPatch();
+                InitializeInputPatch();
                 RegisterCommands();
 
                 LoggerInstance.Msg($"{Modern_Cheat_Menu.ModInfo.Name} successfully initialized.");

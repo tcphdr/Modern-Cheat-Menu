@@ -101,10 +101,36 @@ namespace Modern_Cheat_Menu
             }
         }
 
+        private const string MenuUIElementName = "ModernCheatMenu";
+        private bool _menuUIElementActive;
+
+        // PlayerInput.m_InputActive is not touched: while false, PlayerInput drops action messages,
+        // and GameInput flips button state per message, so a dropped press/release inverts it.
         private void togglePlayerControllable(bool controllable)
         {
             try
             {
+                var camera = Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance;
+
+                // Register as a game UI element so UI-gated game actions are blocked.
+                if (camera != null)
+                {
+                    if (!controllable && !_menuUIElementActive)
+                    {
+                        camera.AddActiveUIElement(MenuUIElementName);
+                        _menuUIElementActive = true;
+                    }
+                    else if (controllable && _menuUIElementActive)
+                    {
+                        camera.RemoveActiveUIElement(MenuUIElementName);
+                        _menuUIElementActive = false;
+                    }
+
+                    // Another game UI is still open (phone, inventory, etc.), it owns the controls.
+                    if (controllable && camera.activeUIElements.Count > 0)
+                        return;
+                }
+
                 // Toggle cursor state.
                 if (controllable == false && _uiVisible == true)
                 {
@@ -118,9 +144,9 @@ namespace Modern_Cheat_Menu
                 }
 
                 // Toggle camera look controls
-                if (Il2CppScheduleOne.PlayerScripts.PlayerCamera.instance != null)
+                if (camera != null)
                 {
-                    Il2CppScheduleOne.PlayerScripts.PlayerCamera.instance.SetCanLook(controllable);
+                    camera.SetCanLook(controllable);
                 }
 
                 // Toggle player movement
@@ -129,18 +155,11 @@ namespace Modern_Cheat_Menu
                     Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = controllable;
                 }
 
-                // Toggle input system
-                if (Il2CppScheduleOne.GameInput.Instance != null &&
-                    Il2CppScheduleOne.GameInput.Instance.PlayerInput != null)
+                // Block equipped item use (clicks in the menu would otherwise reach the game).
+                if (PlayerSingleton<PlayerInventory>.Instance != null)
                 {
-                    Il2CppScheduleOne.GameInput.Instance.PlayerInput.m_InputActive = controllable;
+                    PlayerSingleton<PlayerInventory>.Instance.SetEquippingEnabled(controllable);
                 }
-
-                // Toggle inventory system
-                //if(PlayerSingleton<PlayerInventory>.Instance != null)
-                //{
-                //    PlayerSingleton<PlayerInventory>.Instance.SetInventoryEnabled(controllable);
-                //}
             }
             catch (System.Exception ex)
             {

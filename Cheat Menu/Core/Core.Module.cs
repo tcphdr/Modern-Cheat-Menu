@@ -197,6 +197,7 @@ namespace Modern_Cheat_Menu
         private Vector2 _tooltipPosition;
         private float _tooltipTimer = 0f;
         private int _tooltipItemId = -1;
+        private bool _itemListHovered = false;
 
         // Settings
         private bool _enableBlur = true;

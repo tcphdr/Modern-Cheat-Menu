@@ -182,6 +182,7 @@ namespace Modern_Cheat_Menu
         {
             LoggerInstance.Msg($"Toggling UI visibility: {visible}");
             _uiVisible = visible;
+            ResetTooltip();
 
             if (visible)
             {
@@ -266,9 +267,16 @@ namespace Modern_Cheat_Menu
                 _windowRect.x = Mathf.Lerp(-_windowRect.width, 20, menuAnim);
             }
 
+            // Re-set by ShowItemTooltip during this pass only if an item is hovered.
+            _showTooltip = false;
+
             _windowRect = GUI.Window(0, _windowRect, DelegateSupport.ConvertDelegate<GUI.WindowFunction>(DrawWindow), "", _windowStyle);
 
-            if (_showTooltip && _tooltipTimer > 0.5f)
+            if (!_showTooltip)
+            {
+                ResetTooltip();
+            }
+            else if (_tooltipTimer > 0.5f)
             {
                 Vector2 mousePos = Event.current.mousePosition;
                 float tooltipWidth = 250;
@@ -612,7 +620,7 @@ namespace Modern_Cheat_Menu
             }
             Rect labelRect = new Rect(buttonRect.x + 3f, buttonRect.yMax - labelH, buttonRect.width - 6f, labelH - 3f);
             GUI.Label(labelRect, itemName, _itemNameStyle ?? _labelStyle);
-            if (buttonRect.Contains(Event.current.mousePosition))
+            if (_itemListHovered && buttonRect.Contains(Event.current.mousePosition))
             {
                 ShowItemTooltip(itemName, buttonRect);
             }
@@ -714,9 +722,23 @@ namespace Modern_Cheat_Menu
         private void ShowItemTooltip(string itemName, Rect hoverRect)
         {
             string itemId = _itemDictionary[itemName];
-            _currentTooltip = $"Item: {itemName}\nID: {itemId}";
+            string tooltip = $"Item: {itemName}\nID: {itemId}";
+
+            // Restart the hover delay only when the hovered item changes.
+            if (tooltip != _currentTooltip)
+            {
+                _currentTooltip = tooltip;
+                _tooltipTimer = 0f;
+            }
+
             _tooltipPosition = new Vector2(hoverRect.xMax + 10, hoverRect.y);
             _showTooltip = true;
+        }
+
+        private void ResetTooltip()
+        {
+            _showTooltip = false;
+            _currentTooltip = "";
             _tooltipTimer = 0f;
         }
 
@@ -1566,6 +1588,9 @@ namespace Modern_Cheat_Menu
                 float contentHeight = totalRows * (itemSize + spacing) + spacing;
 
                 Rect contentRect = new Rect(0f, 0f, scrollViewRect.width - 20f, contentHeight);
+
+                // Scroll view hit tests aren't clipped: outside the view, the mouse maps onto hidden rows.
+                _itemListHovered = scrollViewRect.Contains(Event.current.mousePosition);
 
                 _itemScrollPosition = GUI.BeginScrollView(
                     scrollViewRect,

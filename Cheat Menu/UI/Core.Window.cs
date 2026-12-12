@@ -12,8 +12,8 @@ namespace Modern_Cheat_Menu
         private bool _isFocused;
         private int _id;
         private static int _nextId = 1000;
-        private float _lastInputTime;
-        private const float INPUT_COOLDOWN = 0.1f;
+        private int _lastInputFrame = -1;
+        private char _lastInputChar;
 
         // Static field to track the currently focused text field
         private static CustomTextField _currentlyFocusedField = null;
@@ -93,14 +93,13 @@ namespace Modern_Cheat_Menu
                                 break;
                         }
                     }
-                    break;
 
-                            case EventType.Layout:
-                                if (_isFocused && _currentlyFocusedField == this)
-                                {
-                                    HandleTextInput(current);
-                                }
-                                break;
+                    // Characters arrive on KeyDown; using a Layout event breaks the rest of the layout pass.
+                    if (current.type == EventType.KeyDown && _isFocused && _currentlyFocusedField == this)
+                    {
+                        HandleTextInput(current);
+                    }
+                    break;
             }
 
             // Draw the field background
@@ -120,15 +119,19 @@ namespace Modern_Cheat_Menu
 
         private void HandleTextInput(Event current)
         {
-            // Prevent rapid duplicate input
-            if (current.character != '\0' &&
-                !char.IsControl(current.character) &&
-                Time.time - _lastInputTime > INPUT_COOLDOWN)
+            char c = current.character;
+            if (c == '\0' || char.IsControl(c))
+                return;
+
+            // IMGUI can run the window function more than once per event; skip a same-frame repeat.
+            if (Time.frameCount != _lastInputFrame || c != _lastInputChar)
             {
-                _value += current.character;
-                _lastInputTime = Time.time;
-                current.Use();
+                _value += c;
+                _lastInputFrame = Time.frameCount;
+                _lastInputChar = c;
             }
+
+            current.Use();
         }
 
         public string DrawLayout(GUILayoutOption[] options = null)

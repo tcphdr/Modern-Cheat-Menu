@@ -206,6 +206,7 @@ namespace Modern_Cheat_Menu
         private int _heldQualityIndex = 4; // Default to Heavenly (4)
         private int _spawnQualityIndex = 4;
         private string _selectedItemId = "";
+        private Rect _heldItemPanelRect;
         private string _quantityInput = "1";
         private float _timeScaleValue = 1.0f;
         private float _timeHours = 12.0f;

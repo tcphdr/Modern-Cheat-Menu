@@ -18,6 +18,15 @@ namespace Modern_Cheat_Menu
         // Static field to track the currently focused text field
         private static CustomTextField _currentlyFocusedField = null;
 
+        public static bool AnyFocused => _currentlyFocusedField != null;
+
+        public static void ClearFocus()
+        {
+            if (_currentlyFocusedField != null)
+                _currentlyFocusedField._isFocused = false;
+            _currentlyFocusedField = null;
+        }
+
         // Replaces the field's own style while it has focus.
         public static GUIStyle FocusedStyle { get; set; }
 
@@ -183,6 +192,7 @@ namespace Modern_Cheat_Menu
             LoggerInstance.Msg($"Toggling UI visibility: {visible}");
             _uiVisible = visible;
             ResetTooltip();
+            CustomTextField.ClearFocus();
 
             if (visible)
             {
@@ -428,6 +438,7 @@ namespace Modern_Cheat_Menu
                             _selectedCategoryIndex = i;
                             _scrollPosition = Vector2.zero;
                             _showSettings = false;
+                            CustomTextField.ClearFocus();
                         }
                     }
                 }
@@ -1502,13 +1513,13 @@ namespace Modern_Cheat_Menu
 
                 if (!_itemCache.TryGetValue("qualities", out var qualities)) return;
 
-                Rect heldPanelRect = new Rect(ContentMargin, ContentTop, contentWidth, TwoRowPanelHeight);
-                DrawHeldItemPanel(heldPanelRect, qualities);
+                _heldItemPanelRect = new Rect(ContentMargin, ContentTop, contentWidth, TwoRowPanelHeight);
+                DrawHeldItemPanel(_heldItemPanelRect, qualities);
 
                 Rect spawnPanelRect = new Rect(ContentMargin, _windowRect.height - ContentMargin - TwoRowPanelHeight, contentWidth, TwoRowPanelHeight);
                 DrawSpawnItemPanel(spawnPanelRect, qualities);
 
-                Rect categoryBarRect = new Rect(ContentMargin, heldPanelRect.yMax + 10f, contentWidth, 60f);
+                Rect categoryBarRect = new Rect(ContentMargin, _heldItemPanelRect.yMax + 10f, contentWidth, 60f);
                 DrawItemCategoryBar(categoryBarRect);
 
                 Rect searchLabelRect = new Rect(ContentMargin, categoryBarRect.yMax + 10f, 60f, 30f);

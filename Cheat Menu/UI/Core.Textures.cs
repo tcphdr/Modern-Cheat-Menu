@@ -193,6 +193,19 @@ namespace Modern_Cheat_Menu
                 _labelStyle.alignment = TextAnchor.MiddleLeft;
                 _labelStyle.padding = new RectOffset(5, 5, 2, 2);
 
+                // Notification styles
+                _notificationTextStyle = new GUIStyle(GUI.skin.label);
+                _notificationTextStyle.fontSize = 12;
+                _notificationTextStyle.normal.textColor = _dimTextColor;
+                _notificationTextStyle.alignment = TextAnchor.UpperLeft;
+                _notificationTextStyle.wordWrap = true;
+                _notificationTextStyle.padding = UniformOffset(0);
+                _notificationTitleStyle = new GUIStyle(_notificationTextStyle);
+                _notificationTitleStyle.fontSize = 13;
+                _notificationTitleStyle.fontStyle = FontStyle.Bold;
+                _notificationTitleStyle.normal.textColor = _textColor;
+                _notificationTitleStyle.wordWrap = false;
+
                 // Item Styles
                 _itemNameStyle = new GUIStyle(_labelStyle);
                 _itemNameStyle.fontSize = 10;

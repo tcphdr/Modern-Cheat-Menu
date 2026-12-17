@@ -197,12 +197,6 @@ namespace Modern_Cheat_Menu
             if (visible)
             {
                 _fadeInProgress = 0f;
-                _menuAnimationTime = 0f;
-
-                if (_windowRect.x <= -_windowRect.width)
-                {
-                    _windowRect.x = -_windowRect.width;
-                }
                 togglePlayerControllable(false);
             }
 
@@ -272,13 +266,6 @@ namespace Modern_Cheat_Menu
             {
                 Vector2 center = new Vector2(Screen.width / 2, Screen.height / 2);
                 GUI.matrix = Matrix4x4.TRS(center, Quaternion.identity, new Vector3(_uiScale, _uiScale, 1)) * Matrix4x4.TRS(-center, Quaternion.identity, Vector3.one);
-            }
-
-            float menuAnim = Mathf.SmoothStep(0, 1, _menuAnimationTime);
-
-            if (_windowRect.x <= -_windowRect.width)
-            {
-                _windowRect.x = Mathf.Lerp(-_windowRect.width, 20, menuAnim);
             }
 
             ClampWindowToScreen();
@@ -758,6 +745,21 @@ namespace Modern_Cheat_Menu
             _tooltipTimer = 0f;
         }
 
+        private const float SettingsLabelWidth = 170f;
+
+        // Draws a label with an On/Off button and returns the new value.
+        private bool DrawToggleRow(string label, bool value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(SettingsLabelWidth));
+            if (GUILayout.Button(value ? "On" : "Off", value ? _itemSelectedStyle : _buttonStyle, GUILayout.Width(80)))
+            {
+                value = !value;
+            }
+            GUILayout.EndHorizontal();
+            return value;
+        }
+
         private void DrawSettingsPanel()
         {
             try
@@ -772,7 +774,7 @@ namespace Modern_Cheat_Menu
 
                 // UI Scale slider
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("UI Scale:", GUILayout.Width(120));
+                GUILayout.Label("UI Scale:", GUILayout.Width(SettingsLabelWidth));
                 float shownScale = _pendingUiScale ?? _uiScale;
                 float newScale = GUILayout.HorizontalSlider(shownScale, 0.7f, 1.5f, _sliderStyle ?? GUI.skin.horizontalSlider,
                                                             _sliderThumbStyle ?? GUI.skin.horizontalSliderThumb, GUILayout.Width(200));
@@ -792,7 +794,7 @@ namespace Modern_Cheat_Menu
 
                 // UI Opacity slider
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("UI Opacity:", GUILayout.Width(120));
+                GUILayout.Label("UI Opacity:", GUILayout.Width(SettingsLabelWidth));
                 float newOpacity = GUILayout.HorizontalSlider(_uiOpacity, 0.5f, 1.0f, _sliderStyle ?? GUI.skin.horizontalSlider,
                                                               _sliderThumbStyle ?? GUI.skin.horizontalSliderThumb, GUILayout.Width(200));
                 if (newOpacity != _uiOpacity)
@@ -805,32 +807,17 @@ namespace Modern_Cheat_Menu
                 GUILayout.Space(10);
 
                 // Toggle settings
-                GUILayout.BeginHorizontal();
-                bool newAnimations = GUILayout.Toggle(_enableAnimations, "Enable Animations", GUILayout.Width(200));
-                if (newAnimations != _enableAnimations)
-                {
-                    _enableAnimations = newAnimations;
-                    if (!_enableAnimations)
-                    {
-                        // Reset all animations
-                        _commandAnimations.Clear();
-                        _buttonHoverAnimations.Clear();
-                        _itemGridAnimations.Clear();
-                    }
-                }
-                GUILayout.EndHorizontal();
+                _enableAnimations = DrawToggleRow("Enable Animations:", _enableAnimations);
                 GUILayout.EndVertical();
 
                 GUILayout.BeginVertical(_panelStyle);
                 GUILayout.Label("Features", _subHeaderStyle ?? _labelStyle);
-                GUILayout.BeginHorizontal();
-                bool newExplosionState = GUILayout.Toggle(_explosionAtCrosshairEnabled, "Explosion At Crosshair", GUILayout.Width(200));
+                bool newExplosionState = DrawToggleRow("Explosion At Crosshair:", _explosionAtCrosshairEnabled);
                 if (newExplosionState != _explosionAtCrosshairEnabled)
                 {
                     _explosionAtCrosshairEnabled = newExplosionState;
                     ShowNotification("Feature", newExplosionState ? "Explosion at crosshair enabled" : "Explosion at crosshair disabled", NotificationType.Info);
                 }
-                GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
 
                 // Keybind Settings Section
@@ -839,7 +826,7 @@ namespace Modern_Cheat_Menu
 
                 // Menu Toggle Key
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Menu Toggle Key:", GUILayout.Width(150));
+                GUILayout.Label("Menu Toggle Key:", GUILayout.Width(SettingsLabelWidth));
                 string menuKeyText = _isCapturingKey && _currentKeyCaptureEntry == _menuToggleKeyEntry ?
                 "Press any key..." : _menuToggleKeyEntry.Value;
                 GUILayout.Label(menuKeyText, GUILayout.Width(100));
@@ -852,7 +839,7 @@ namespace Modern_Cheat_Menu
 
                 // Explosion Key
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Explosion Key:", GUILayout.Width(150));
+                GUILayout.Label("Explosion Key:", GUILayout.Width(SettingsLabelWidth));
                 string explosionKeyText = _isCapturingKey && _currentKeyCaptureEntry == _explosionKeyEntry ?
                 "Press any key..." : _explosionKeyEntry.Value;
                 GUILayout.Label(explosionKeyText, GUILayout.Width(100));

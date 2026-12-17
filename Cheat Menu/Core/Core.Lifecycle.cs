@@ -249,9 +249,6 @@ namespace Modern_Cheat_Menu
                 _uiScaleEntry = _settingsCategory.CreateEntry("UIScale", 1.0f, "UI Scale", "Scale factor for the cheat menu UI");
                 _uiOpacityEntry = _settingsCategory.CreateEntry("UIOpacity", 0.95f, "UI Opacity", "Opacity level for the cheat menu UI");
                 _enableAnimationsEntry = _settingsCategory.CreateEntry("EnableAnimations", true, "Enable Animations", "Toggle animations in the cheat menu");
-                _enableGlowEntry = _settingsCategory.CreateEntry("EnableGlow", true, "Enable Glow Effects", "Toggle glow effects in the cheat menu");
-                _enableBlurEntry = _settingsCategory.CreateEntry("EnableBlur", true, "Enable Background Blur", "Toggle background blur in the cheat menu");
-                _darkThemeEntry = _settingsCategory.CreateEntry("DarkTheme", true, "Dark Theme", "Use dark theme for the cheat menu");
                 _explosionEnabledEntry = _settingsCategory.CreateEntry("ExplosionEnabled", true, "Explosion At Crosshair", "Enable the explosion-at-crosshair keybind feature");
                 _menuPosXEntry = _settingsCategory.CreateEntry("MenuPosX", 20f, is_hidden: true);
                 _menuPosYEntry = _settingsCategory.CreateEntry("MenuPosY", 20f, is_hidden: true);
@@ -272,9 +269,6 @@ namespace Modern_Cheat_Menu
                 _uiScale = _uiScaleEntry.Value;
                 _uiOpacity = _uiOpacityEntry.Value;
                 _enableAnimations = _enableAnimationsEntry.Value;
-                _enableGlow = _enableGlowEntry.Value;
-                _enableBlur = _enableBlurEntry.Value;
-                _darkTheme = _darkThemeEntry.Value;
                 _explosionAtCrosshairEnabled = _explosionEnabledEntry.Value;
                 if (_menuPosXEntry != null && _menuPosYEntry != null)
                 {
@@ -285,15 +279,6 @@ namespace Modern_Cheat_Menu
                 else
                 {
                     LoggerInstance.Error("Menu position entries are null! Cannot load position.");
-                }
-                if (_windowRect.x < 0 || _windowRect.x > Screen.width - 100 || _windowRect.y < 0 || _windowRect.y > Screen.height - 100)
-                {
-                    LoggerInstance.Error($"Menu position out of bounds! Debug info:");
-                    LoggerInstance.Error($"Screen resolution: {Screen.width}x{Screen.height}, DPI: {Screen.dpi}");
-                    LoggerInstance.Error($"Saved position: X={_windowRect.x}, Y={_windowRect.y}, Width={_windowRect.width}, Height={_windowRect.height}");
-                    _windowRect.x = (Screen.width - _windowRect.width) / 2;
-                    _windowRect.y = (Screen.height - _windowRect.height) / 2;
-                    LoggerInstance.Msg($"Repositioned menu to center: X={_windowRect.x}, Y={_windowRect.y}");
                 }
                 UpdateKeybinds();
             }
@@ -310,9 +295,6 @@ namespace Modern_Cheat_Menu
                 _uiScaleEntry.Value = _uiScale;
                 _uiOpacityEntry.Value = _uiOpacity;
                 _enableAnimationsEntry.Value = _enableAnimations;
-                _enableGlowEntry.Value = _enableGlow;
-                _enableBlurEntry.Value = _enableBlur;
-                _darkThemeEntry.Value = _darkTheme;
                 _explosionEnabledEntry.Value = _explosionAtCrosshairEnabled;
                 _settingsCategory.SaveToFile();
                 _keybindCategory.SaveToFile();

@@ -152,9 +152,6 @@ namespace Modern_Cheat_Menu
         private MelonPreferences_Entry<float> _uiScaleEntry;
         private MelonPreferences_Entry<float> _uiOpacityEntry;
         private MelonPreferences_Entry<bool> _enableAnimationsEntry;
-        private MelonPreferences_Entry<bool> _enableGlowEntry;
-        private MelonPreferences_Entry<bool> _enableBlurEntry;
-        private MelonPreferences_Entry<bool> _darkThemeEntry;
         private Texture2D _settingsButtonTexture;
         private Texture2D _closeButtonTexture;
         private bool _showPlayerMap = false;
@@ -256,6 +253,10 @@ namespace Modern_Cheat_Menu
             Color originalColor = GUI.color;
             GUI.color = new Color(1, 1, 1, _fadeInProgress);
 
+            // Opacity only affects backgrounds, so text and icons stay readable.
+            Color originalBackgroundColor = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(1, 1, 1, _uiOpacity);
+
             Matrix4x4 originalMatrix = GUI.matrix;
             if (_uiScale != 1.0f)
             {
@@ -269,6 +270,8 @@ namespace Modern_Cheat_Menu
             {
                 _windowRect.x = Mathf.Lerp(-_windowRect.width, 20, menuAnim);
             }
+
+            ClampWindowToScreen();
 
             // Re-set by ShowItemTooltip during this pass only if an item is hovered.
             _showTooltip = false;
@@ -299,6 +302,7 @@ namespace Modern_Cheat_Menu
 
             GUI.matrix = originalMatrix;
             GUI.color = originalColor;
+            GUI.backgroundColor = originalBackgroundColor;
 
             if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
             {
@@ -354,7 +358,11 @@ namespace Modern_Cheat_Menu
                 }
             }
 
+            // The texture is drawn as a background here, so keep the menu opacity from fading it.
+            Color originalBackgroundColor = GUI.backgroundColor;
+            GUI.backgroundColor = Color.white;
             GUI.Box(target, GUIContent.none, GetTextureStyle(tex));
+            GUI.backgroundColor = originalBackgroundColor;
         }
 
         private Texture2D CreateReadableTexture(Texture sourceTexture)
@@ -401,6 +409,7 @@ namespace Modern_Cheat_Menu
         {
             try
             {
+                GUI.backgroundColor = new Color(1, 1, 1, _uiOpacity);
                 DrawHeaderWithTexturedButtons();
 
                 GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
@@ -753,13 +762,21 @@ namespace Modern_Cheat_Menu
                 // UI Scale slider
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("UI Scale:", GUILayout.Width(120));
-                float newScale = GUILayout.HorizontalSlider(_uiScale, 0.7f, 1.5f, _sliderStyle ?? GUI.skin.horizontalSlider,
+                float shownScale = _pendingUiScale ?? _uiScale;
+                float newScale = GUILayout.HorizontalSlider(shownScale, 0.7f, 1.5f, _sliderStyle ?? GUI.skin.horizontalSlider,
                                                             _sliderThumbStyle ?? GUI.skin.horizontalSliderThumb, GUILayout.Width(200));
-                if (newScale != _uiScale)
+                if (newScale != shownScale)
                 {
-                    _uiScale = newScale;
+                    _pendingUiScale = newScale;
                 }
-                GUILayout.Label($"{_uiScale:F2}x", GUILayout.Width(50));
+
+                // Applied on release: rescaling mid-drag would move the slider under the mouse.
+                if (_pendingUiScale.HasValue && !Input.GetMouseButton(0))
+                {
+                    _uiScale = _pendingUiScale.Value;
+                    _pendingUiScale = null;
+                }
+                GUILayout.Label($"{newScale:F2}x", GUILayout.Width(50));
                 GUILayout.EndHorizontal();
 
                 // UI Opacity slider
@@ -790,18 +807,6 @@ namespace Modern_Cheat_Menu
                         _itemGridAnimations.Clear();
                     }
                 }
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                _enableGlow = GUILayout.Toggle(_enableGlow, "Enable Glow Effects", GUILayout.Width(200));
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                _enableBlur = GUILayout.Toggle(_enableBlur, "Enable Background Blur", GUILayout.Width(200));
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                _darkTheme = GUILayout.Toggle(_darkTheme, "Dark Theme", GUILayout.Width(200));
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
 
@@ -888,9 +893,6 @@ namespace Modern_Cheat_Menu
                     _uiScale = 1.0f;
                     _uiOpacity = 0.95f;
                     _enableAnimations = true;
-                    _enableGlow = true;
-                    _enableBlur = true;
-                    _darkTheme = true;
 
                     ShowNotification("Settings Reset", "All settings have been reset to defaults", NotificationType.Info);
                 }
@@ -904,6 +906,30 @@ namespace Modern_Cheat_Menu
             }
         }
 
+        // Mouse position on screen, with the UI scale undone to match _windowRect.
+        private Vector2 GetScreenMousePosition()
+        {
+            Vector2 mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+            Vector2 center = new Vector2(Screen.width / 2, Screen.height / 2);
+            return center + (mouse - center) / _uiScale;
+        }
+
+        private void ClampWindowToScreen()
+        {
+            _windowRect.x = ClampToScreen(_windowRect.x, _windowRect.width, Screen.width);
+            _windowRect.y = ClampToScreen(_windowRect.y, _windowRect.height, Screen.height);
+        }
+
+        // The window is scaled around the screen center, so its limits depend on the scale.
+        // If it doesn't fit, the top left corner stays visible to keep the header reachable.
+        private float ClampToScreen(float position, float size, float screenSize)
+        {
+            float center = screenSize / 2f;
+            float min = center - center / _uiScale;
+            float max = center + center / _uiScale - size;
+            return Mathf.Clamp(position, min, Mathf.Max(min, max));
+        }
+
         private void HandleWindowDragging()
         {
             try
@@ -914,7 +940,7 @@ namespace Modern_Cheat_Menu
                 if (current.type == EventType.MouseDown && current.button == 0 && dragRect.Contains(current.mousePosition))
                 {
                     _isDragging = true;
-                    _dragOffset = current.mousePosition - new Vector2(_windowRect.x, _windowRect.y);
+                    _dragOffset = GetScreenMousePosition() - new Vector2(_windowRect.x, _windowRect.y);
                     current.Use();
                 }
 
@@ -927,10 +953,11 @@ namespace Modern_Cheat_Menu
 
                 else if (_isDragging)
                 {
-                    _windowRect.x = current.mousePosition.x - _dragOffset.x;
-                    _windowRect.y = current.mousePosition.y - _dragOffset.y;
-                    _windowRect.x = Mathf.Clamp(_windowRect.x, 0, Screen.width - _windowRect.width);
-                    _windowRect.y = Mathf.Clamp(_windowRect.y, 0, Screen.height - _windowRect.height);
+                    // Event.mousePosition is relative to the window, so it would shift as the window moves.
+                    Vector2 position = GetScreenMousePosition() - _dragOffset;
+                    _windowRect.x = position.x;
+                    _windowRect.y = position.y;
+                    ClampWindowToScreen();
 
                     GUI.changed = true;
 
@@ -1988,54 +2015,11 @@ namespace Modern_Cheat_Menu
                 Rect middleSectionRect = new Rect(20, 115 + mapHeight + 10, windowWidth, middleSectionHeight);
                 GUI.Box(middleSectionRect, "", _panelStyle);
 
-                // X, Y, Z input fields - now moved to the middle and made more compact
-                float inputWidth = (windowWidth - 100) / 3;
+                // X, Y, Z input fields
                 float inputY = middleSectionRect.y + 10;
-
-                // X field
-                GUI.Label(
-                    new Rect(middleSectionRect.x + 10, inputY + 5, 20, 25),
-                          "X:",
-                          _labelStyle
-                );
-
-                if (!_textFields.TryGetValue("teleport_x", out var xField))
-                {
-                    xField = new CustomTextField(localPlayer != null ? currentPos.x.ToString("F1") : "0",
-                                                 _inputFieldStyle ?? GUI.skin.textField);
-                    _textFields["teleport_x"] = xField;
-                }
-                xField.Draw(new Rect(middleSectionRect.x + 30, inputY, inputWidth, 25));
-
-                // Y field
-                GUI.Label(
-                    new Rect(middleSectionRect.x + inputWidth + 40, inputY + 5, 20, 25),
-                          "Y:",
-                          _labelStyle
-                );
-
-                if (!_textFields.TryGetValue("teleport_y", out var yField))
-                {
-                    yField = new CustomTextField(localPlayer != null ? currentPos.y.ToString("F1") : "0",
-                                                 _inputFieldStyle ?? GUI.skin.textField);
-                    _textFields["teleport_y"] = yField;
-                }
-                yField.Draw(new Rect(middleSectionRect.x + inputWidth + 60, inputY, inputWidth, 25));
-
-                // Z field
-                GUI.Label(
-                    new Rect(middleSectionRect.x + inputWidth * 2 + 70, inputY + 5, 20, 25),
-                          "Z:",
-                          _labelStyle
-                );
-
-                if (!_textFields.TryGetValue("teleport_z", out var zField))
-                {
-                    zField = new CustomTextField(localPlayer != null ? currentPos.z.ToString("F1") : "0",
-                                                 _inputFieldStyle ?? GUI.skin.textField);
-                    _textFields["teleport_z"] = zField;
-                }
-                zField.Draw(new Rect(middleSectionRect.x + inputWidth * 2 + 90, inputY, inputWidth, 25));
+                var xField = DrawCoordinateField(middleSectionRect, inputY, 0, "X:", "teleport_x", currentPos.x);
+                var yField = DrawCoordinateField(middleSectionRect, inputY, 1, "Y:", "teleport_y", currentPos.y);
+                var zField = DrawCoordinateField(middleSectionRect, inputY, 2, "Z:", "teleport_z", currentPos.z);
 
                 // Button row
                 float buttonY = inputY + 35;
@@ -2140,6 +2124,25 @@ namespace Modern_Cheat_Menu
             {
                 LoggerInstance.Error($"Error in DrawTeleportManager: {ex.Message}");
             }
+        }
+
+        // Draws one of three equal columns: a label followed by its text field.
+        private CustomTextField DrawCoordinateField(Rect panelRect, float y, int column, string label, string key, float initialValue)
+        {
+            const float labelWidth = 28f;
+            const float spacing = 12f;
+            float columnWidth = (panelRect.width - PanelPadding * 2f - spacing * 2f) / 3f;
+            float x = panelRect.x + PanelPadding + column * (columnWidth + spacing);
+
+            GUI.Label(new Rect(x, y, labelWidth, RowHeight), label, _labelStyle);
+
+            if (!_textFields.TryGetValue(key, out var field))
+            {
+                field = new CustomTextField(initialValue.ToString("F1"), _inputFieldStyle ?? GUI.skin.textField);
+                _textFields[key] = field;
+            }
+            field.Draw(new Rect(x + labelWidth, y, columnWidth - labelWidth, RowHeight));
+            return field;
         }
 
         private void SaveWindowPosition()

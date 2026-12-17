@@ -98,7 +98,7 @@ namespace Modern_Cheat_Menu
                 _buttonActiveTexture, _toggleOnTexture, _toggleOffTexture, _sliderThumbTexture,
                 _sliderTrackTexture, _inputFieldTexture, _headerTexture, _categoryTabTexture,
                 _categoryTabActiveTexture, _checkmarkTexture, _closeIconTexture,
-                _glowTexture, _warningTexture, _settingsButtonTexture, _closeButtonTexture,
+                _warningTexture, _settingsButtonTexture, _closeButtonTexture,
                 _inputFieldFocusedTexture, _clearTexture
             };
             foreach (Texture2D tex in textures)

@@ -91,17 +91,21 @@ namespace Modern_Cheat_Menu
             return string.IsNullOrEmpty(packageType) ? "" : char.ToUpper(packageType[0]) + packageType.Substring(1);
         }
 
+        private static Il2CppScheduleOne.Product.ProductItemInstance GetHeldProduct(PlayerInventory inventory, out HotbarSlot slot)
+        {
+            slot = inventory != null ? inventory.equippedSlot : null;
+            return slot != null && slot.ItemInstance != null
+                ? slot.ItemInstance.TryCast<Il2CppScheduleOne.Product.ProductItemInstance>()
+                : null;
+        }
+
         // Packages the held product stack. Done directly: the console command only supports baggie/jar.
         private void PackageProductCommand(string packageType)
         {
             try
             {
                 var inventory = PlayerSingleton<PlayerInventory>.Instance;
-                var slot = inventory != null ? inventory.equippedSlot : null;
-                var product = slot != null && slot.ItemInstance != null
-                    ? slot.ItemInstance.TryCast<Il2CppScheduleOne.Product.ProductItemInstance>()
-                    : null;
-
+                var product = GetHeldProduct(inventory, out var slot);
                 if (product == null)
                 {
                     ShowNotification("Package Product", "Hold a product to package it", NotificationType.Warning);
@@ -147,6 +151,66 @@ namespace Modern_Cheat_Menu
                 LoggerInstance.Error($"Error packaging product: {ex.Message}");
                 ShowNotification("Error", "Failed to package product", NotificationType.Error);
             }
+        }
+
+        // Unpackages the held product stack. Whatever doesn't fit in the inventory stays packaged in the slot.
+        private void UnpackageProductCommand()
+        {
+            try
+            {
+                var inventory = PlayerSingleton<PlayerInventory>.Instance;
+                var product = GetHeldProduct(inventory, out var slot);
+                if (product == null || product.AppliedPackaging == null)
+                {
+                    ShowNotification("Unpackage Product", "Hold a packaged product to unpackage it", NotificationType.Warning);
+                    return;
+                }
+
+                int unitsPerPackage = product.AppliedPackaging.Quantity;
+                int packagesPerStack = Il2CppScheduleOne.Registry.GetItem(product.ID).StackLimit / unitsPerPackage;
+                if (packagesPerStack < 1)
+                {
+                    ShowNotification("Unpackage Product", "One package holds more than a full stack", NotificationType.Warning);
+                    return;
+                }
+
+                // Fill other slots first; the last stack replaces the held one.
+                int total = product.Quantity;
+                int remaining = total;
+                while (remaining > packagesPerStack)
+                {
+                    var stack = CreateUnpackaged(product, packagesPerStack * unitsPerPackage);
+                    if (!inventory.CanItemFitInInventory(stack, stack.Quantity))
+                        break;
+
+                    inventory.AddItemToInventory(stack);
+                    remaining -= packagesPerStack;
+                }
+
+                if (remaining <= packagesPerStack)
+                {
+                    slot.SetStoredItem(CreateUnpackaged(product, remaining * unitsPerPackage), false);
+                    ShowNotification("Unpackage Product", $"Unpackaged into {total * unitsPerPackage} units", NotificationType.Success);
+                }
+                else
+                {
+                    if (remaining < total)
+                        slot.SetStoredItem(product.GetCopy(remaining), false);
+                    ShowNotification("Unpackage Product", $"Inventory is full, {remaining} left packaged", NotificationType.Warning);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                LoggerInstance.Error($"Error unpackaging product: {ex.Message}");
+                ShowNotification("Error", "Failed to unpackage product", NotificationType.Error);
+            }
+        }
+
+        private static Il2CppScheduleOne.Product.ProductItemInstance CreateUnpackaged(Il2CppScheduleOne.Product.ProductItemInstance product, int quantity)
+        {
+            var copy = product.GetCopy(quantity).TryCast<Il2CppScheduleOne.Product.ProductItemInstance>();
+            copy.SetPackaging(null);
+            return copy;
         }
 
         private void SetItemQuality(Il2CppScheduleOne.ItemFramework.EQuality quality)

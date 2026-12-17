@@ -77,6 +77,7 @@ namespace Modern_Cheat_Menu
         private float _fadeInProgress = 0f;
         private bool _isInitialized = false;
         private float _uiScale = 1.0f;
+        private float? _pendingUiScale;
         private bool _showSettings = false;
         private bool _isDragging = false;
         private Vector2 _dragOffset;
@@ -142,7 +143,6 @@ namespace Modern_Cheat_Menu
         private Texture2D _categoryTabActiveTexture;
         private Texture2D _checkmarkTexture;
         private Texture2D _closeIconTexture;
-        private Texture2D _glowTexture;
         private GUIStyle _labelStyle;
         private Texture2D _warningTexture;
 
@@ -172,8 +172,8 @@ namespace Modern_Cheat_Menu
         private GUIStyle _separatorStyle;
 
         // Colors
-        private Color _backgroundColor = new Color(0.08f, 0.08f, 0.12f, 0.95f);
-        private Color _panelColor = new Color(0.12f, 0.12f, 0.16f, 0.95f);
+        private Color _backgroundColor = new Color(0.08f, 0.08f, 0.12f, 1f);
+        private Color _panelColor = new Color(0.12f, 0.12f, 0.16f, 1f);
         private Color _accentColor = new Color(0.15f, 0.55f, 0.95f, 1f); // Blue accent
         private Color _secondaryAccentColor = new Color(0.15f, 0.85f, 0.55f); // Green accent
         private Color _warningColor = new Color(0.95f, 0.55f, 0.15f); // Orange warning
@@ -181,7 +181,7 @@ namespace Modern_Cheat_Menu
         private Color _textColor = new Color(0.9f, 0.9f, 0.9f);
         private Color _dimTextColor = new Color(0.7f, 0.7f, 0.75f);
         private Color _headerColor = new Color(0.15f, 0.15f, 0.2f, 0.8f);
-        private Color _borderColor = new Color(0.22f, 0.22f, 0.3f, 0.95f);
+        private Color _borderColor = new Color(0.22f, 0.22f, 0.3f, 1f);
         private Color _inputFieldColor = new Color(0.05f, 0.05f, 0.08f, 1f);
 
         // Layout, in pixels. Corner radii double as the 9-slice borders of the matching styles.
@@ -218,10 +218,7 @@ namespace Modern_Cheat_Menu
         private bool _itemListHovered = false;
 
         // Settings
-        private bool _enableBlur = true;
         private bool _enableAnimations = true;
-        private bool _enableGlow = true;
-        private bool _darkTheme = true;
         private float _uiOpacity = 0.95f;
 
         // Player Window

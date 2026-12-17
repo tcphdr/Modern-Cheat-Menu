@@ -600,9 +600,6 @@ namespace Modern_Cheat_Menu
             if (GUI.Button(buttonRect, GUIContent.none, style))
             {
                 _selectedItemId = itemId;
-                _quantityInput = "1";
-                _slotInput = "1";
-                _selectedQualityIndex = 4;
             }
             float labelH = 28f;
             if (_itemIcons.TryGetValue(itemId, out var iconTex) && iconTex != null)
@@ -1473,64 +1470,21 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                // Layout fills the window: equal side margins, item list takes the remaining height.
-                const float margin = 20f;
-                const float detailsHeight = 105f;
-                float contentWidth = _windowRect.width - margin * 2f;
-                bool hasSelection = !string.IsNullOrEmpty(_selectedItemId);
-
-                Rect headerRect = new Rect(margin, 110f, contentWidth, 50f);
-                GUI.Box(headerRect, "", _panelStyle);
-
-                float buttonWidth = 120f;
-                float buttonHeight = 30f;
-                float buttonSpacing = 20f;
-                float startX = headerRect.x + (headerRect.width - (buttonWidth * 3 + buttonSpacing * 2)) / 2;
-
-                Rect setQualityRect = new Rect(
-                    startX,
-                    headerRect.y + (headerRect.height - buttonHeight) / 2,
-                                               buttonWidth,
-                                               buttonHeight
-                );
+                // Held item panel on top, spawn panel at the bottom, item list takes the remaining height.
+                float contentWidth = _windowRect.width - ContentMargin * 2f;
 
                 if (!_itemCache.TryGetValue("qualities", out var qualities)) return;
-                if (GUI.Button(setQualityRect, "Set Quality", _buttonStyle))
-                {
-                    var quality = (Il2CppScheduleOne.ItemFramework.EQuality)_selectedQualityIndex;
-                    SetItemQuality(quality);
-                }
 
-                Rect packageItemRect = new Rect(
-                    setQualityRect.x + buttonWidth + buttonSpacing,
-                    setQualityRect.y,
-                    buttonWidth,
-                    buttonHeight
-                );
+                Rect heldPanelRect = new Rect(ContentMargin, ContentTop, contentWidth, TwoRowPanelHeight);
+                DrawHeldItemPanel(heldPanelRect, qualities);
 
-                if (GUI.Button(packageItemRect, "Package Item", _buttonStyle))
-                {
-                    PackageProductCommand(_packageType);
-                }
+                Rect spawnPanelRect = new Rect(ContentMargin, _windowRect.height - ContentMargin - TwoRowPanelHeight, contentWidth, TwoRowPanelHeight);
+                DrawSpawnItemPanel(spawnPanelRect, qualities);
 
-                Rect packageTypeRect = new Rect(
-                    packageItemRect.x + buttonWidth + buttonSpacing,
-                    packageItemRect.y,
-                    buttonWidth,
-                    buttonHeight
-                );
-
-                if (GUI.Button(packageTypeRect, $"Type: {GetPackageTypeLabel(_packageType)}", _buttonStyle))
-                {
-                    int next = (Array.IndexOf(PackageTypes, _packageType) + 1) % PackageTypes.Length;
-                    _packageType = PackageTypes[next];
-                    ShowNotification("Package Type", $"Set to {GetPackageTypeLabel(_packageType)}", NotificationType.Info);
-                }
-
-                Rect categoryBarRect = new Rect(margin, headerRect.yMax + 8f, contentWidth, 72f);
+                Rect categoryBarRect = new Rect(ContentMargin, heldPanelRect.yMax + 10f, contentWidth, 60f);
                 DrawItemCategoryBar(categoryBarRect);
 
-                Rect searchLabelRect = new Rect(margin, categoryBarRect.yMax + 10f, 60f, 30f);
+                Rect searchLabelRect = new Rect(ContentMargin, categoryBarRect.yMax + 10f, 60f, 30f);
                 GUI.Label(searchLabelRect, "Search:", _labelStyle);
                 Rect searchRect = new Rect(searchLabelRect.xMax + 5f, searchLabelRect.y, contentWidth - searchLabelRect.width - 5f, 30f);
 
@@ -1542,8 +1496,8 @@ namespace Modern_Cheat_Menu
                 _itemSearchText = searchField.Draw(searchRect);
 
                 float scrollViewY = searchRect.yMax + 10f;
-                float listBottom = _windowRect.height - margin - (hasSelection ? detailsHeight + 10f : 0f);
-                Rect scrollViewRect = new Rect(margin, scrollViewY, contentWidth, Mathf.Max(listBottom - scrollViewY, 100f));
+                float scrollViewHeight = spawnPanelRect.y - 10f - scrollViewY;
+                Rect scrollViewRect = new Rect(ContentMargin, scrollViewY, contentWidth, Mathf.Max(scrollViewHeight, 100f));
 
                 if (!_itemCache.TryGetValue("items", out var allItems)) return;
 
@@ -1594,92 +1548,121 @@ namespace Modern_Cheat_Menu
                 }
 
                 GUI.EndScrollView();
-
-                if (hasSelection)
-                {
-                    Rect detailsRect = new Rect(margin, _windowRect.height - margin - detailsHeight, contentWidth, detailsHeight);
-
-                    GUI.Box(detailsRect, "", _panelStyle);
-
-                    GUI.Label(
-                        new Rect(detailsRect.x + 10f, detailsRect.y + 10f, 200f, 25f),
-                              "Selected Item: " + GetDisplayNameFromId(_selectedItemId),
-                              _labelStyle
-                    );
-
-                    GUI.Label(
-                        new Rect(detailsRect.x + 10f, detailsRect.y + 40f, 100f, 25f),
-                              "Quantity:",
-                              _labelStyle
-                    );
-
-                    Rect quantityRect = new Rect(detailsRect.x + 120f, detailsRect.y + 40f, 100f, 25f);
-                    if (!_textFields.TryGetValue("quantityInput", out var quantityField))
-                    {
-                        quantityField = new CustomTextField(_quantityInput, _inputFieldStyle ?? GUI.skin.textField);
-                        _textFields["quantityInput"] = quantityField;
-                    }
-                    _quantityInput = quantityField.Draw(quantityRect);
-
-                    int quantity = 1;
-                    if (!int.TryParse(_quantityInput, out quantity))
-                    {
-                        quantity = 1;
-                        _quantityInput = "1";
-                    }
-                    quantity = Math.Max(quantity, 1);
-
-                    GUI.Label(
-                        new Rect(detailsRect.x + 250f, detailsRect.y + 40f, 100f, 25f),
-                              "Slot:",
-                              _labelStyle
-                    );
-
-                    Rect slotRect = new Rect(detailsRect.x + 350f, detailsRect.y + 40f, 100f, 25f);
-                    if (!_textFields.TryGetValue("slotInput", out var slotField))
-                    {
-                        slotField = new CustomTextField(_slotInput, _inputFieldStyle ?? GUI.skin.textField);
-                        _textFields["slotInput"] = slotField;
-                    }
-                    _slotInput = slotField.Draw(slotRect);
-
-                    if (qualities != null)
-                    {
-                        float qualityX = detailsRect.x + 10f;
-                        for (int i = 0; i < qualities.Count; i++)
-                        {
-                            Rect qualityRect = new Rect(qualityX, detailsRect.y + 70f, 80f, 25f);
-                            var style = i == _selectedQualityIndex ? _itemSelectedStyle : _itemButtonStyle;
-                            if (GUI.Button(qualityRect, qualities[i], style ?? _buttonStyle))
-                            {
-                                _selectedQualityIndex = i;
-                            }
-                            qualityX += 90f;
-                        }
-                    }
-
-                    Rect spawnRect = new Rect(
-                        detailsRect.x + detailsRect.width - 130f,
-                        detailsRect.y + detailsRect.height - 40f,
-                        120f,
-                        30f
-                    );
-
-                    if (GUI.Button(spawnRect, "Spawn Item", _buttonStyle))
-                    {
-                        if (!int.TryParse(_quantityInput, out quantity) || quantity < 1)
-                        {
-                            quantity = 1;
-                        }
-                        var quality = (Il2CppScheduleOne.ItemFramework.EQuality)_selectedQualityIndex;
-                        SpawnItemViaConsole(_selectedItemId, quantity, quality);
-                    }
-                }
             }
             catch (System.Exception ex)
             {
                 LoggerInstance.Error($"Error in DrawItemManager: {ex}");
             }
+        }
+
+        // Actions for the item in the player's hand.
+        private void DrawHeldItemPanel(Rect panelRect, List<string> qualities)
+        {
+            GUI.Box(panelRect, "", _panelStyle);
+
+            float qualityY = panelRect.y + PanelPadding;
+            float packageY = qualityY + RowHeight + RowSpacing;
+
+            DrawPanelTitle(panelRect, "Held Item");
+
+            _heldQualityIndex = DrawOptionRow(panelRect, qualityY, "Quality:", qualities, _heldQualityIndex);
+            if (DrawPanelButton(panelRect, qualityY, "Set Quality"))
+            {
+                SetItemQuality((Il2CppScheduleOne.ItemFramework.EQuality)_heldQualityIndex);
+            }
+
+            var packageLabels = PackageTypes.Select(GetPackageTypeLabel).ToList();
+            int packageIndex = DrawOptionRow(panelRect, packageY, "Packaging:", packageLabels, Array.IndexOf(PackageTypes, _packageType));
+            _packageType = PackageTypes[packageIndex];
+            if (DrawPanelButton(panelRect, packageY, "Package Item"))
+            {
+                PackageProductCommand(_packageType);
+            }
+            if (DrawPanelButton(panelRect, packageY, "Unpackage", 1))
+            {
+                UnpackageProductCommand();
+            }
+        }
+
+        // Spawns the item selected in the list.
+        private void DrawSpawnItemPanel(Rect panelRect, List<string> qualities)
+        {
+            GUI.Box(panelRect, "", _panelStyle);
+
+            float itemY = panelRect.y + PanelPadding;
+            float qualityY = itemY + RowHeight + RowSpacing;
+            bool hasSelection = !string.IsNullOrEmpty(_selectedItemId);
+
+            DrawPanelTitle(panelRect, "Spawn Item");
+
+            GUI.Label(GetLabelRect(panelRect, itemY), "Item:", _labelStyle);
+            Rect nameRect = GetOptionRect(panelRect, itemY, 0);
+            nameRect.xMax = GetOptionRect(panelRect, itemY, 2).xMax;
+            GUI.Label(nameRect, hasSelection ? GetDisplayNameFromId(_selectedItemId) : "Select an item above", _labelStyle);
+
+            GUI.Label(GetOptionRect(panelRect, itemY, 3), "Quantity:", _labelStyle);
+            if (!_textFields.TryGetValue("quantityInput", out var quantityField))
+            {
+                quantityField = new CustomTextField(_quantityInput, _inputFieldStyle ?? GUI.skin.textField);
+                _textFields["quantityInput"] = quantityField;
+            }
+            _quantityInput = quantityField.Draw(GetOptionRect(panelRect, itemY, 4));
+
+            _spawnQualityIndex = DrawOptionRow(panelRect, qualityY, "Quality:", qualities, _spawnQualityIndex);
+
+            GUI.enabled = hasSelection;
+            if (DrawPanelButton(panelRect, qualityY, "Spawn Item"))
+            {
+                if (!int.TryParse(_quantityInput, out int quantity) || quantity < 1)
+                {
+                    quantity = 1;
+                }
+                SpawnItemViaConsole(_selectedItemId, quantity, (Il2CppScheduleOne.ItemFramework.EQuality)_spawnQualityIndex);
+            }
+            GUI.enabled = true;
+        }
+
+        // Panel rows share these columns: title, label, options, action button.
+        private static Rect GetLabelRect(Rect panelRect, float y)
+        {
+            return new Rect(panelRect.x + PanelPadding + 110f, y, 80f, RowHeight);
+        }
+
+        private static Rect GetOptionRect(Rect panelRect, float y, int index)
+        {
+            const float width = 84f;
+            const float spacing = 4f;
+            return new Rect(GetLabelRect(panelRect, y).xMax + index * (width + spacing), y, width, RowHeight);
+        }
+
+        private void DrawPanelTitle(Rect panelRect, string title)
+        {
+            GUI.Label(new Rect(panelRect.x + PanelPadding, panelRect.y + PanelPadding, 110f, RowHeight), title, _subHeaderStyle ?? _labelStyle);
+        }
+
+        // Buttons are right-aligned; index counts from the right.
+        private bool DrawPanelButton(Rect panelRect, float y, string text, int index = 0)
+        {
+            const float width = 120f;
+            float x = panelRect.xMax - PanelPadding - width - index * (width + RowSpacing);
+            return GUI.Button(new Rect(x, y, width, RowHeight), text, _buttonStyle);
+        }
+
+        // Draws a label and one button per option, and returns the selected index.
+        private int DrawOptionRow(Rect panelRect, float y, string label, List<string> options, int selectedIndex)
+        {
+            GUI.Label(GetLabelRect(panelRect, y), label, _labelStyle);
+
+            for (int i = 0; i < options.Count; i++)
+            {
+                var style = i == selectedIndex ? _itemSelectedStyle : _itemButtonStyle;
+                if (GUI.Button(GetOptionRect(panelRect, y, i), options[i], style ?? _buttonStyle))
+                {
+                    selectedIndex = i;
+                }
+            }
+
+            return selectedIndex;
         }
 
         private void ShowDropdownMenu(CommandParameter param)

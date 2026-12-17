@@ -154,6 +154,7 @@ namespace Modern_Cheat_Menu
                 _subHeaderStyle = new GUIStyle(GUI.skin.label);
                 _subHeaderStyle.fontSize = 14;
                 _subHeaderStyle.fontStyle = FontStyle.Bold;
+                _subHeaderStyle.alignment = TextAnchor.MiddleLeft;
                 _subHeaderStyle.normal.textColor = _textColor;
                 _subHeaderStyle.margin = new RectOffset(4, 4, 4, 8);
 
@@ -210,6 +211,7 @@ namespace Modern_Cheat_Menu
                 _itemButtonStyle = new GUIStyle(_buttonStyle);
                 _itemSelectedStyle = new GUIStyle(_itemButtonStyle);
                 _itemSelectedStyle.normal.background = _buttonActiveTexture;
+                _itemSelectedStyle.hover.background = _buttonActiveTexture;
 
                 _stylesInitialized = true;
             }

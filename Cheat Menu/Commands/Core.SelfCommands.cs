@@ -7,60 +7,41 @@ namespace Modern_Cheat_Menu
 {
     public partial class Core
     {
+        // TakeDamage shares its native address with RpcWriter___Observers_TakeDamage_3505310624, so this covers both.
+        // Patching the RpcWriter name instead recurses endlessly if another mod patches TakeDamage.
+        private static readonly string[] DamageMethods =
+        {
+            "TakeDamage",
+            "RpcLogic___TakeDamage_3505310624",
+            "RpcReader___Observers_TakeDamage_3505310624",
+            "RpcWriter___Observers_Die_2166136261",
+            "RpcLogic___Die_2166136261",
+            "RpcReader___Observers_Die_2166136261"
+        };
+
         private void PatchImpactNetworkMethods()
         {
-            try
+            var prefix = new HarmonyMethod(typeof(Core).GetMethod(nameof(BlockNetworkDamageMethod), BindingFlags.Static | BindingFlags.NonPublic));
+
+            foreach (var methodName in DamageMethods)
             {
-                LoggerInstance.Msg("Setting up godmode network method patches...");
-
-                // Save the local player name for comparison
-                var localPlayer = FindLocalPlayer();
-                if (localPlayer != null)
-                {
-                    _localPlayerName = localPlayer.name;
-                    LoggerInstance.Msg($"Local player identified as: {_localPlayerName}");
-                }
-                else
-                {
-                    LoggerInstance.Error("Failed to identify local player for godmode!");
-                    return;
-                }
-
-                // Use System.Type instead of Il2CppSystem.Type
-                var playerHealthType = typeof(PlayerHealth);
-
-                var blockMethod = typeof(Core).GetMethod("BlockNetworkDamageMethod",
-                                                         BindingFlags.Static | BindingFlags.NonPublic);
-
-                if (blockMethod == null)
-                {
-                    LoggerInstance.Error("BlockNetworkDamageMethod not found!");
-                    return;
-                }
-
-                var prefix = new HarmonyMethod(blockMethod);
-
-                // Patch TakeDamage methods
-                PatchMethod(playerHealthType, "RpcWriter___Observers_TakeDamage_3505310624", prefix);
-                PatchMethod(playerHealthType, "RpcLogic___TakeDamage_3505310624", prefix);
-                PatchMethod(playerHealthType, "RpcReader___Observers_TakeDamage_3505310624", prefix);
-
-                // Patch Die methods
-                PatchMethod(playerHealthType, "RpcWriter___Observers_Die_2166136261", prefix);
-                PatchMethod(playerHealthType, "RpcLogic___Die_2166136261", prefix);
-                PatchMethod(playerHealthType, "RpcReader___Observers_Die_2166136261", prefix);
-
-                LoggerInstance.Msg("Successfully patched PlayerHealth network methods");
-            }
-            catch (Exception ex)
-            {
-                LoggerInstance.Error($"Error patching network damage methods: {ex}");
+                PatchMethod(typeof(PlayerHealth), methodName, prefix);
             }
         }
 
-        private static bool BlockNetworkDamageMethod()
+        private void UnpatchImpactNetworkMethods()
         {
-            return !_staticPlayerGodmodeEnabled;
+            foreach (var methodName in DamageMethods)
+            {
+                UnpatchMethod(typeof(PlayerHealth), methodName);
+            }
+        }
+
+        // Skips the original method for the local player only, so other players still take damage.
+        private static bool BlockNetworkDamageMethod(PlayerHealth __instance)
+        {
+            bool isLocalPlayer = __instance.Player != null && __instance.Player.IsLocalPlayer;
+            return !(_staticPlayerGodmodeEnabled && isLocalPlayer);
         }
 
         private void ToggleGodmode(string[] args)
@@ -73,17 +54,6 @@ namespace Modern_Cheat_Menu
 
                 if (_playerGodmodeEnabled)
                 {
-                    // Update local player name for checking
-                    var localPlayer = FindLocalPlayer();
-                    if (localPlayer != null)
-                    {
-                        _localPlayerName = localPlayer.name;
-                    }
-                    else
-                    {
-                        LoggerInstance.Error("Failed to identify local player for godmode!");
-                    }
-
                     // Patch network methods to block damage for local player only
                     PatchImpactNetworkMethods();
 
@@ -93,7 +63,7 @@ namespace Modern_Cheat_Menu
                         _godModeCoroutine = MelonCoroutines.Start(GodModeRoutine());
                     }
 
-                    ShowNotification("Godmode", "Enabled network patches.", NotificationType.Success);
+                    ShowNotification("Godmode", "Enabled", NotificationType.Success);
                 }
                 else
                 {
@@ -104,20 +74,9 @@ namespace Modern_Cheat_Menu
                         _godModeCoroutine = null;
                     }
 
-                    // Clear local player name
-                    _localPlayerName = "";
+                    UnpatchImpactNetworkMethods();
 
-                    // Attempt to unpatch methods
-                    try
-                    {
-                        HarmonyLib.Harmony.UnpatchAll();
-                    }
-                    catch (Exception ex)
-                    {
-                        LoggerInstance.Error($"Error unpatching methods: {ex.Message}");
-                    }
-
-                    ShowNotification("Godmode", "Disabled network patches.", NotificationType.Info);
+                    ShowNotification("Godmode", "Disabled", NotificationType.Info);
                 }
             }
             catch (Exception ex)
@@ -131,6 +90,13 @@ namespace Modern_Cheat_Menu
         {
             while (_staticPlayerGodmodeEnabled)
             {
+                // No player exists in the main menu or while loading.
+                if (Il2CppScheduleOne.PlayerScripts.Player.Local == null)
+                {
+                    yield return new WaitForSeconds(0.5f);
+                    continue;
+                }
+
                 try
                 {
                     // Find the local player
@@ -159,12 +125,6 @@ namespace Modern_Cheat_Menu
 
                             // Optional: Recover health
                             playerHealth.RecoverHealth(PlayerHealth.HealthRecoveryPerMinute);
-
-                            // Prevent death events
-                            if (playerHealth.onDie != null)
-                            {
-                                playerHealth.onDie.RemoveAllListeners();
-                            }
                         }
                         else
                         {

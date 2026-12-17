@@ -27,6 +27,26 @@ namespace Modern_Cheat_Menu
             }
         }
 
+        // Removes only this mod's prefix, leaving patches from other mods in place.
+        private void UnpatchMethod(Type targetType, string methodName)
+        {
+            try
+            {
+                var method = targetType.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+                if (method == null)
+                {
+                    LoggerInstance.Error($"Method {methodName} not found!");
+                    return;
+                }
+                _harmony.Unpatch(method, HarmonyPatchType.Prefix, _harmony.Id);
+            }
+            catch (Exception ex)
+            {
+                LoggerInstance.Error($"Error unpatching {methodName}: {ex.Message}");
+            }
+        }
+
         public override void OnInitializeMelon()
         {
             try
@@ -68,7 +88,8 @@ namespace Modern_Cheat_Menu
                 CreateButtonTextures();
                 ProtectUIResources();
                 CacheGameItems();
-                SubscribeToPlayerDeathEvent();
+                if (!_awaitingLocalPlayer)
+                    MelonCoroutines.Start(SubscribeWhenPlayerSpawns());
                 InitializePlayerMap();
 
                 _isInitialized = true;
@@ -518,28 +539,35 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        private void SubscribeToPlayerDeathEvent()
+        private bool _awaitingLocalPlayer;
+
+        // The local player can spawn after the scene has finished loading.
+        private IEnumerator SubscribeWhenPlayerSpawns()
+        {
+            _awaitingLocalPlayer = true;
+            while (Il2CppScheduleOne.PlayerScripts.Player.Local == null)
+            {
+                yield return new WaitForSeconds(0.5f);
+            }
+            _awaitingLocalPlayer = false;
+
+            SubscribeToPlayerDeathEvent(Il2CppScheduleOne.PlayerScripts.Player.Local);
+        }
+
+        private void SubscribeToPlayerDeathEvent(Il2CppScheduleOne.PlayerScripts.Player localPlayer)
         {
             try
             {
-                var localPlayer = FindLocalPlayer();
-                if (localPlayer != null)
+                var playerHealth = GetPlayerHealth(localPlayer);
+                if (playerHealth != null && playerHealth.onDie != null)
                 {
-                    var playerHealth = GetPlayerHealth(localPlayer);
-                    if (playerHealth != null && playerHealth.onDie != null)
-                    {
-                        // Create a Unity action that will be called when the player dies
-                        playerHealth.onDie.AddListener(new Action(OnPlayerDeath));
-                        LoggerInstance.Msg("Successfully subscribed to player death event");
-                    }
-                    else
-                    {
-                        LoggerInstance.Error("Player health or onDie event is null");
-                    }
+                    // Create a Unity action that will be called when the player dies
+                    playerHealth.onDie.AddListener(new Action(OnPlayerDeath));
+                    LoggerInstance.Msg("Successfully subscribed to player death event");
                 }
                 else
                 {
-                    LoggerInstance.Error("Local player not found for death event subscription");
+                    LoggerInstance.Error("Player health or onDie event is null");
                 }
             }
             catch (Exception ex)
@@ -553,8 +581,15 @@ namespace Modern_Cheat_Menu
             // Disable freecam on death.
             if (_freeCamEnabled)
             {
-                togglePlayerControllable(true);
                 _freeCamEnabled = false;
+
+                // On death the game leaves free camera, then locks movement. Leaving it again would unlock the dead player.
+                var camera = Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance;
+                if (camera != null && camera.FreeCamEnabled)
+                {
+                    camera.SetFreeCam(false, false);
+                    Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = false;
+                }
             }
 
             // Close the menu if it's open.
@@ -563,7 +598,6 @@ namespace Modern_Cheat_Menu
                 ToggleUI(false);
             }
 
-            _needsStyleRecreation = true;
             _needsStyleRecreation = true;
         }
     }

@@ -100,7 +100,6 @@ namespace Modern_Cheat_Menu
         private object _godModeCoroutine = null;
         private bool _playerNeverWantedEnabled = false;
         private object _neverWantedCoroutine = null;
-        private static string _localPlayerName = ""; // Store the local player name for checking
 
         // New weapon cheat settings
         private bool _unlimitedAmmoEnabled = false;

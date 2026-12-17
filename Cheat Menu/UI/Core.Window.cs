@@ -18,6 +18,9 @@ namespace Modern_Cheat_Menu
         // Static field to track the currently focused text field
         private static CustomTextField _currentlyFocusedField = null;
 
+        // Replaces the field's own style while it has focus.
+        public static GUIStyle FocusedStyle { get; set; }
+
         public string Value
         {
             get => _value;
@@ -102,17 +105,14 @@ namespace Modern_Cheat_Menu
                     break;
             }
 
-            // Draw the field background
-            GUI.Box(position, "", style);
-
-            // Draw the text with cursor
+            // Draw the field and its text with cursor
             string displayText = _value;
             if (_isFocused && (Time.time % 1f) < 0.5f)
             {
                 displayText += "|"; // Blinking cursor
             }
 
-            GUI.Label(position, displayText, style);
+            GUI.Box(position, displayText, _isFocused ? FocusedStyle ?? style : style);
 
             return _value;
         }
@@ -404,20 +404,21 @@ namespace Modern_Cheat_Menu
                 DrawHeaderWithTexturedButtons();
 
                 GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-                GUILayout.Space(40);
+                GUILayout.Space(HeaderHeight);
                 GUILayout.BeginHorizontal();
 
                 try
                 {
                     for (int i = 0; i < _categories.Count; i++)
                     {
-                        var style = i == _selectedCategoryIndex ?
+                        var style = i == _selectedCategoryIndex && !_showSettings ?
                         _categoryButtonActiveStyle : _categoryButtonStyle;
 
                         if (GUILayout.Button(_categories[i].Name, style, GUILayout.ExpandWidth(true)))
                         {
                             _selectedCategoryIndex = i;
                             _scrollPosition = Vector2.zero;
+                            _showSettings = false;
                         }
                     }
                 }
@@ -427,7 +428,7 @@ namespace Modern_Cheat_Menu
                     GUILayout.EndHorizontal();
                 }
 
-                GUILayout.BeginVertical(_panelStyle, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+                GUILayout.BeginVertical(_contentStyle, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
 
                 try
                 {
@@ -485,24 +486,19 @@ namespace Modern_Cheat_Menu
 
         private void DrawHeaderWithTexturedButtons()
         {
-            // Header background
-            Rect headerRect = new Rect(0, 0, _windowRect.width, 40);
-            GUI.Box(headerRect, "", _headerStyle ?? GUI.skin.box);
+            GUI.Label(new Rect(0, 0, _windowRect.width, HeaderHeight), ModInfo.Name, _titleStyle ?? GUI.skin.label);
 
-            // Title
-            Rect titleRect = new Rect(headerRect.x + 10, headerRect.y, headerRect.width - 80, headerRect.height);
-            GUI.Label(titleRect, ModInfo.Name, _titleStyle ?? GUI.skin.label);
+            float buttonY = (HeaderHeight - HeaderButtonSize) / 2f;
+            Rect closeRect = new Rect(_windowRect.width - HeaderButtonSize - 10f, buttonY, HeaderButtonSize, HeaderButtonSize);
+            Rect settingsRect = new Rect(closeRect.x - HeaderButtonSize - 4f, buttonY, HeaderButtonSize, HeaderButtonSize);
 
-            // Settings button - using custom texture
-            Rect settingsRect = new Rect(headerRect.width - 70, headerRect.y + 5, 30, 30);
-            if (_settingsButtonTexture != null && GUI.Button(settingsRect, _settingsButtonTexture, GUIStyle.none))
+            var settingsStyle = _showSettings ? _iconButtonActiveStyle : _iconButtonStyle;
+            if (_settingsButtonTexture != null && GUI.Button(settingsRect, _settingsButtonTexture, settingsStyle ?? GUIStyle.none))
             {
-                _showSettings = true;
+                _showSettings = !_showSettings;
             }
 
-            // Close button - using custom texture
-            Rect closeRect = new Rect(headerRect.width - 35, headerRect.y + 5, 30, 30);
-            if (_closeButtonTexture != null && GUI.Button(closeRect, _closeButtonTexture, GUIStyle.none))
+            if (_closeButtonTexture != null && GUI.Button(closeRect, _closeButtonTexture, _iconButtonStyle ?? GUIStyle.none))
             {
                 ToggleUI(false);
             }
@@ -749,19 +745,6 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                // Header with title and close button
-                GUILayout.BeginHorizontal(_headerStyle);
-                GUILayout.Label("Settings", _titleStyle, GUILayout.ExpandWidth(true));
-
-                // Close button
-                if (GUILayout.Button("X", _iconButtonStyle, GUILayout.Width(30), GUILayout.Height(30)))
-                {
-                    _showSettings = false;
-                }
-                GUILayout.EndHorizontal();
-
-                GUILayout.Space(10);
-
                 // Create scrollview for settings
                 _settingsScrollPosition = GUILayout.BeginScrollView(_settingsScrollPosition);
 
@@ -794,10 +777,7 @@ namespace Modern_Cheat_Menu
                 GUILayout.Label($"{(int)(_uiOpacity * 100)}%", GUILayout.Width(50));
                 GUILayout.EndHorizontal();
 
-                GUILayout.Space(15);
-
-
-
+                GUILayout.Space(10);
 
                 // Toggle settings
                 GUILayout.BeginHorizontal();
@@ -827,7 +807,6 @@ namespace Modern_Cheat_Menu
                 _darkTheme = GUILayout.Toggle(_darkTheme, "Dark Theme", GUILayout.Width(200));
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
-                GUILayout.Space(15);
 
                 GUILayout.BeginVertical(_panelStyle);
                 GUILayout.Label("Features", _subHeaderStyle ?? _labelStyle);
@@ -840,7 +819,6 @@ namespace Modern_Cheat_Menu
                 }
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
-                GUILayout.Space(15);
 
                 // Keybind Settings Section
                 GUILayout.BeginVertical(_panelStyle);
@@ -874,8 +852,6 @@ namespace Modern_Cheat_Menu
 
                 GUILayout.EndVertical();
 
-                GUILayout.Space(15);
-
                 // About section
                 GUILayout.BeginVertical(_panelStyle);
                 GUILayout.Label("About", _subHeaderStyle ?? _labelStyle);
@@ -892,8 +868,6 @@ namespace Modern_Cheat_Menu
                     GenerateNewHWID(null);
                 }
                 GUILayout.EndVertical();
-
-                GUILayout.Space(15);
 
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Generate Debug Info", _buttonStyle, GUILayout.Width(150)))
@@ -937,7 +911,7 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                Rect dragRect = new Rect(0, 0, _windowRect.width, 40);
+                Rect dragRect = new Rect(0, 0, _windowRect.width, HeaderHeight);
                 Event current = Event.current;
 
                 if (current.type == EventType.MouseDown && current.button == 0 && dragRect.Contains(current.mousePosition))

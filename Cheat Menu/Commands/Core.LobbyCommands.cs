@@ -45,19 +45,46 @@ namespace Modern_Cheat_Menu
         private IEnumerator ExplodeLoopRoutine(OnlinePlayerInfo playerInfo)
         {
             string playerKey = playerInfo.Player.GetInstanceID().ToString();
+            Vector3 lastPosition = playerInfo.Player.transform.position;
+            Vector3? respawnPosition = null;
+            float watchFrom = 0f;
+            bool respawning = false;
 
             while (playerInfo.ExplodeLoop && playerInfo.Player != null)
             {
-                try
+                Vector3 position = playerInfo.Player.transform.position;
+                bool isDead = playerInfo.Health != null && !playerInfo.Health.IsAlive;
+
+                // Dying again during the respawn screens can leave the player without a cursor,
+                // so wait until they walk or 5 seconds pass. The jump to the respawn point doesn't count.
+                if (isDead || (respawning && Vector3.Distance(position, lastPosition) > 5f))
                 {
-                    // Create explosion at player position
-                    Vector3 explosionPosition = playerInfo.Player.transform.position;
-                    CreateServerSideExplosion(explosionPosition, 99999999999999f, 2f);
+                    respawning = true;
+                    respawnPosition = null;
+                    watchFrom = Time.time + 1f;
                 }
-                catch (Exception ex)
+                else if (respawning)
                 {
-                    LoggerInstance.Error($"Error in explosion loop: {ex.Message}");
+                    if (Time.time >= watchFrom)
+                    {
+                        respawnPosition ??= position;
+                        Vector3 walked = position - respawnPosition.Value;
+                        walked.y = 0f;
+                        respawning = walked.magnitude < 0.5f && Time.time < watchFrom + 4f;
+                    }
                 }
+                else
+                {
+                    try
+                    {
+                        CreateServerSideExplosion(position, 99999999999999f, 2f);
+                    }
+                    catch (Exception ex)
+                    {
+                        LoggerInstance.Error($"Error in explosion loop: {ex.Message}");
+                    }
+                }
+                lastPosition = position;
 
                 // Wait before next explosion
                 yield return new WaitForSeconds(0.09f);

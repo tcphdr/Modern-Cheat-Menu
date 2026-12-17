@@ -90,7 +90,6 @@ namespace Modern_Cheat_Menu
                 CacheGameItems();
                 if (!_awaitingLocalPlayer)
                     MelonCoroutines.Start(SubscribeWhenPlayerSpawns());
-                InitializePlayerMap();
 
                 _isInitialized = true;
 

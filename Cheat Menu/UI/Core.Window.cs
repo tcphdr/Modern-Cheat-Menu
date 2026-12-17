@@ -163,15 +163,6 @@ namespace Modern_Cheat_Menu
         private MelonPreferences_Entry<bool> _enableAnimationsEntry;
         private Texture2D _settingsButtonTexture;
         private Texture2D _closeButtonTexture;
-        private bool _showPlayerMap = false;
-        private Texture2D _playerMapTexture;
-        private bool _playerMapInitialized = false;
-        private float _playerMapZoom = 1.0f;
-        private Vector2 _playerMapPanOffset = Vector2.zero;
-        private bool _isDraggingPlayerMap = false;
-        private Vector2 _playerMapDragStart;
-        private Vector2 _playerMapDragStartOffset;
-        private Dictionary<string, Color> _playerColors = new Dictionary<string, Color>();
 
         private GUIStyle GetTextureStyle(Texture tex)
         {
@@ -985,280 +976,184 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                float windowWidth = _windowRect.width - 40f;
-                float windowHeight = _windowRect.height - 150f;
+                RefreshPlayersIfStale();
 
-                // Header with refresh button and map toggle
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Refresh Players", _buttonStyle, GUILayout.Width(150), GUILayout.Height(30)))
+                float contentWidth = _windowRect.width - ContentMargin * 2f;
+
+                if (GUI.Button(new Rect(ContentMargin, ContentTop, 150f, RowHeight), "Refresh Players", _buttonStyle))
                 {
                     RefreshOnlinePlayers();
                     _lastPlayerRefreshTime = Time.time;
                     ShowNotification("Online", "Player list refreshed", NotificationType.Info);
                 }
+                GUI.Label(new Rect(ContentMargin + 160f, ContentTop, 150f, RowHeight), $"Total Players: {_onlinePlayers.Count}", _labelStyle);
 
-                // Map toggle button
-                bool showMap = GUILayout.Toggle(_showPlayerMap, "Show Map", _toggleButtonStyle ?? GUI.skin.toggle, GUILayout.Width(100));
-                if (showMap != _showPlayerMap)
-                {
-                    _showPlayerMap = showMap;
-                    if (_showPlayerMap)
-                        RefreshPlayerMapPositions();
-                }
+                Rect actionsRect = new Rect(ContentMargin, _windowRect.height - ContentMargin - RowHeight, contentWidth, RowHeight);
+                float listY = ContentTop + RowHeight + 10f;
+                // One full row of cards, plus part of the next to show there is more to scroll to.
+                float listHeight = _onlinePlayers.Count > PlayerCardColumns ? PlayerCardHeight + 50f : PlayerCardHeight;
+                DrawPlayerCards(new Rect(ContentMargin, listY, contentWidth, listHeight));
 
-                // Total players count display
-                GUILayout.FlexibleSpace();
-                GUILayout.Label($"Total Players: {_onlinePlayers.Count}", _labelStyle, GUILayout.Width(150));
-                GUILayout.EndHorizontal();
-
-                GUILayout.Space(5); // Reduced spacing
-
-                // Player Grid Layout
-                // Check for refresh time
-                if (Time.time - _lastPlayerRefreshTime > PLAYER_REFRESH_INTERVAL)
-                {
-                    RefreshOnlinePlayers();
-                    _lastPlayerRefreshTime = Time.time;
-                }
-
-                // Grid layout settings
-                float playerCardWidth = 210f;
-                float playerCardHeight = 140f; // Smaller height for each player card
-                int playersPerRow = Mathf.FloorToInt((windowWidth - 10) / (playerCardWidth + 10));
-                playersPerRow = Mathf.Max(playersPerRow, 1); // Ensure at least 1 player per row
-
-                // Calculate maximum height for player list area based on whether map is shown
-                float playerListMaxHeight = _showPlayerMap ?
-                windowHeight * 0.4f : // Smaller when map is shown
-                windowHeight - 40f;   // Larger when map is hidden
-
-                // Calculate how many rows we need
-                int totalRows = Mathf.CeilToInt((float)_onlinePlayers.Count / playersPerRow);
-                float contentHeight = totalRows * (playerCardHeight + 10);
-
-                // Create player list scroll view
-                _playerScrollPosition = GUILayout.BeginScrollView(
-                    _playerScrollPosition,
-                    GUILayout.Height(Mathf.Min(contentHeight + 10, playerListMaxHeight))
-                );
-
-                if (_onlinePlayers.Count == 0)
-                {
-                    GUILayout.Label("No players found. Try refreshing the list.", _labelStyle);
-                }
-                else
-                {
-                    GUILayout.BeginHorizontal();
-                    int playerIndex = 0;
-
-                    foreach (var playerInfo in _onlinePlayers)
-                    {
-                        if (playerInfo == null || playerInfo.Player == null)
-                            continue;
-
-                        // Start new row if needed
-                        if (playerIndex > 0 && playerIndex % playersPerRow == 0)
-                        {
-                            GUILayout.EndHorizontal();
-                            GUILayout.BeginHorizontal();
-                        }
-
-                        // Player card
-                        GUILayout.BeginVertical(GUILayout.Width(playerCardWidth), GUILayout.Height(playerCardHeight));
-
-                        // Player card background
-                        Rect cardRect = GUILayoutUtility.GetRect(playerCardWidth - 10, playerCardHeight - 10);
-                        GUI.Box(cardRect, "", _panelStyle);
-
-                        // Player name header with status indicator
-                        Rect headerRect = new Rect(cardRect.x + 5, cardRect.y + 5, cardRect.width - 10, 25);
-                        GUI.color = playerInfo.IsLocal ? new Color(0.2f, 0.7f, 1f) : Color.white;
-
-                        GUIStyle nameStyle = new GUIStyle(_commandLabelStyle ?? _labelStyle);
-                        nameStyle.fontStyle = FontStyle.Bold;
-                        nameStyle.fontSize = 12;
-                        nameStyle.alignment = TextAnchor.MiddleCenter;
-
-                        string localTag = playerInfo.IsLocal ? " (YOU)" : "";
-                        GUI.Label(headerRect, $"{playerInfo.Name}{localTag}", nameStyle);
-                        GUI.color = Color.white;
-
-                        // Status indicator
-                        bool isAlive = playerInfo.Health != null && playerInfo.Health.IsAlive;
-                        Color statusColor = isAlive ? new Color(0.2f, 0.8f, 0.2f) : new Color(0.8f, 0.2f, 0.2f);
-                        string statusText = isAlive ? "ALIVE" : "DEAD";
-
-                        Rect statusRect = new Rect(cardRect.x + 5, cardRect.y + 30, cardRect.width - 10, 20);
-                        GUIStyle statusStyle = new GUIStyle(_labelStyle);
-                        statusStyle.normal.textColor = statusColor;
-                        statusStyle.fontStyle = FontStyle.Bold;
-                        statusStyle.alignment = TextAnchor.MiddleCenter;
-                        GUI.Label(statusRect, statusText, statusStyle);
-
-                        // Health bar if available
-                        if (playerInfo.Health != null)
-                        {
-                            Rect healthLabelRect = new Rect(cardRect.x + 5, cardRect.y + 50, 50, 20);
-                            GUI.Label(healthLabelRect, "Health:", _labelStyle);
-
-                            // Slimmer health bar container (reduced from 10px to 6px height)
-                            Rect healthBarRect = new Rect(cardRect.x + 60, cardRect.y + 57, cardRect.width - 70, 6); // Height reduced by 40%
-
-                            // 1. Draw subtle 1px border
-                            GUI.color = new Color(0.1f, 0.1f, 0.1f, 1f); // Dark gray border
-                            SafeDrawTexture(new Rect(
-                                healthBarRect.x - 1,
-                                healthBarRect.y - 1,
-                                healthBarRect.width + 2,
-                                healthBarRect.height + 2
-                            ), Texture2D.whiteTexture);
-
-                            // 2. Draw background
-                            GUI.color = new Color(0.25f, 0.25f, 0.25f, 1f); // Medium gray background
-                            SafeDrawTexture(healthBarRect, Texture2D.whiteTexture);
-
-                            // 3. Draw slim health fill (4px height = 66% of container)
-                            float healthPercent = playerInfo.Health.CurrentHealth / (float)PlayerHealth.MaxHealth;
-                            Rect fillRect = new Rect(
-                                healthBarRect.x,
-                                healthBarRect.y + 1, // Center vertically
-                                healthBarRect.width * healthPercent,
-                                healthBarRect.height - 2 // Leaves 1px margin top/bottom
-                            );
-
-                            Color healthColor = Color.Lerp(Color.red, Color.green, healthPercent);
-                            GUI.color = healthColor;
-                            SafeDrawTexture(fillRect, Texture2D.whiteTexture);
-                            GUI.color = Color.white;
-                        }
-
-                        // Player ID
-                        GUIStyle smallTextStyle = new GUIStyle(_labelStyle);
-                        smallTextStyle.fontSize = 12;
-                        smallTextStyle.alignment = TextAnchor.MiddleCenter;
-
-                        string steamId = playerInfo.SteamID;
-
-                        Rect idRect = new Rect(cardRect.x + 5, cardRect.y + 75, cardRect.width - 10, 15);
-                        GUI.Label(idRect, $"Steam ID: {steamId}", smallTextStyle);
-
-                        // Action buttons - only if not local player
-                        if (!playerInfo.IsLocal)
-                        {
-                            float buttonWidth = (cardRect.width - 20) / 2;
-                            float buttonY = cardRect.y + 90;
-
-                            // First row of buttons
-                            if (GUI.Button(new Rect(cardRect.x + 5, buttonY, buttonWidth, 20), "Kill", _buttonStyle))
-                            {
-                                ServerExecuteKillPlayer(playerInfo.Player);
-                                ShowNotification("Player", $"Killed {playerInfo.Name}", NotificationType.Success);
-                            }
-
-                            if (GUI.Button(new Rect(cardRect.x + 10 + buttonWidth, buttonY, buttonWidth, 20), "Explode", _buttonStyle))
-                            {
-                                CreateServerSideExplosion(playerInfo.Player.transform.position, 100f, 5f);
-                                ShowNotification("Player", $"Exploded {playerInfo.Name}", NotificationType.Success);
-                            }
-
-                            // Second row - Teleport and Explosion Loop
-                            float button2Y = buttonY + 25;
-                            if (GUI.Button(new Rect(cardRect.x + 5, button2Y, buttonWidth, 20), "Teleport To", _buttonStyle))
-                            {
-                                TeleportPlayer(playerInfo.Player.transform.position);
-                                ShowNotification("Player", $"Teleported to {playerInfo.Name}", NotificationType.Success);
-                            }
-
-                            bool newLoopState = GUI.Toggle(
-                                new Rect(cardRect.x + 10 + buttonWidth, button2Y, buttonWidth, 20),
-                                                           playerInfo.ExplodeLoop,
-                                                           "Loop",
-                                                           _toggleButtonStyle ?? GUI.skin.toggle
-                            );
-
-                            if (newLoopState != playerInfo.ExplodeLoop)
-                            {
-                                playerInfo.ExplodeLoop = newLoopState;
-                                if (newLoopState)
-                                {
-                                    StartExplodeLoop(playerInfo);
-                                    ShowNotification("Player", $"Started explosion loop on {playerInfo.Name}", NotificationType.Warning);
-                                }
-                            }
-                        }
-
-                        GUILayout.EndVertical();
-                        GUILayout.Space(10);
-                        playerIndex++;
-                    }
-
-                    // Fill empty slots in the last row for better alignment
-                    for (int i = 0; i < playersPerRow - (_onlinePlayers.Count % playersPerRow); i++)
-                    {
-                        if (_onlinePlayers.Count % playersPerRow == 0) break;
-                        GUILayout.BeginVertical(GUILayout.Width(playerCardWidth), GUILayout.Height(playerCardHeight));
-                        GUILayout.EndVertical();
-                        GUILayout.Space(10);
-                    }
-
-                    GUILayout.EndHorizontal();
-                }
-
-                GUILayout.EndScrollView();
-
-                // Draw player map as a separate element if enabled
-                if (_showPlayerMap)
-                {
-                    GUILayout.Space(5); // Minimal spacing between player list and map
-
-                    // Add a titled header for the map section
-                    GUILayout.BeginVertical();
-                    GUIStyle mapTitleStyle = new GUIStyle(_titleStyle ?? _labelStyle);
-                    mapTitleStyle.alignment = TextAnchor.MiddleCenter;
-                    GUILayout.Label("Player Positions", mapTitleStyle);
-
-                    // Fixed height for map
-                    float mapHeight = 200f;
-                    Rect mapContainerRect = GUILayoutUtility.GetRect(_windowRect.width - 40, mapHeight);
-                    GUI.Box(mapContainerRect, "", _panelStyle);
-
-                    // Draw the map with proper integration
-                    DrawPlayerPositionsMap(mapContainerRect);
-
-                    GUILayout.EndVertical();
-                }
-
-                GUILayout.Space(5); // Reduced spacing
-
-                // Global actions row at the bottom - always visible
-                GUILayout.BeginHorizontal();
-
-                if (GUILayout.Button("Kill All", _buttonStyle, GUILayout.Height(30)))
-                {
-                    KillAllPlayersCommand(null);
-                }
-
-                if (GUILayout.Button("Explode All", _buttonStyle, GUILayout.Height(30)))
-                {
-                    CreateExplosion(new string[] { "all", "99999999999999", "2" });
-                }
-
-                if (GUILayout.Button("Teleport All To Me", _buttonStyle, GUILayout.Height(30)))
-                {
-                    TeleportAllPlayersToMe();
-                }
-
-                if (GUILayout.Button("Increase Lobby Size", _buttonStyle, GUILayout.Height(30)))
-                {
-                    ApplyLobbyPatch();
-                }
-
-                GUILayout.EndHorizontal();
+                float mapY = listY + listHeight + 10f;
+                DrawMap(new Rect(ContentMargin, mapY, contentWidth, actionsRect.y - 10f - mapY), _playerMapView, false, out _);
+                DrawLobbyActions(actionsRect);
             }
             catch (Exception ex)
             {
                 LoggerInstance.Error($"Error in DrawOnlinePlayers: {ex}");
             }
+        }
+
+        private void RefreshPlayersIfStale()
+        {
+            if (Time.time - _lastPlayerRefreshTime > PLAYER_REFRESH_INTERVAL)
+            {
+                RefreshOnlinePlayers();
+                _lastPlayerRefreshTime = Time.time;
+            }
+        }
+
+        private const int PlayerCardColumns = 4;
+        private const float PlayerCardHeight = 172f;
+
+        private void DrawPlayerCards(Rect listRect)
+        {
+            if (_onlinePlayers.Count == 0)
+            {
+                GUI.Label(new Rect(listRect.x, listRect.y, listRect.width, RowHeight), "No players found. Try refreshing the list.", _labelStyle);
+                return;
+            }
+
+            const float spacing = 12f;
+            float rowWidth = listRect.width - 20f; // Reserved for the scrollbar.
+            float cardWidth = (rowWidth - spacing * (PlayerCardColumns - 1)) / PlayerCardColumns;
+            int rows = Mathf.CeilToInt((float)_onlinePlayers.Count / PlayerCardColumns);
+
+            _playerScrollPosition = GUI.BeginScrollView(listRect, _playerScrollPosition, new Rect(0f, 0f, rowWidth, rows * (PlayerCardHeight + spacing) - spacing));
+
+            for (int i = 0; i < _onlinePlayers.Count; i++)
+            {
+                var playerInfo = _onlinePlayers[i];
+                if (playerInfo == null || playerInfo.Player == null)
+                    continue;
+
+                DrawPlayerCard(new Rect(i % PlayerCardColumns * (cardWidth + spacing), i / PlayerCardColumns * (PlayerCardHeight + spacing), cardWidth, PlayerCardHeight), playerInfo);
+            }
+
+            GUI.EndScrollView();
+        }
+
+        private void DrawPlayerCard(Rect cardRect, OnlinePlayerInfo playerInfo)
+        {
+            GUI.Box(cardRect, "", _panelStyle);
+
+            float x = cardRect.x + PanelPadding;
+            float y = cardRect.y + PanelPadding;
+            float width = cardRect.width - PanelPadding * 2f;
+
+            string name = playerInfo.IsLocal ? $"{playerInfo.Name} (YOU)" : playerInfo.Name;
+            DrawTintedLabel(new Rect(x, y, width, 20f), name, _cardTitleStyle, playerInfo.IsLocal ? _accentColor : _textColor);
+
+            bool isAlive = playerInfo.Health != null && playerInfo.Health.IsAlive;
+            DrawTintedLabel(new Rect(x, y + 20f, width, 18f), isAlive ? "ALIVE" : "DEAD", _cardTextStyle, isAlive ? _secondaryAccentColor : _dangerColor);
+
+            if (playerInfo.Health != null)
+            {
+                DrawHealthBar(new Rect(x, y + 43f, width, 6f), playerInfo.Health.CurrentHealth / (float)PlayerHealth.MaxHealth);
+            }
+
+            DrawTintedLabel(new Rect(x, y + 54f, width, 18f), $"Steam ID: {playerInfo.SteamID}", _cardTextStyle, _dimTextColor);
+
+            if (playerInfo.IsLocal)
+                return;
+
+            const float gap = 6f;
+            float buttonWidth = (width - gap) / 2f;
+            float rightX = x + buttonWidth + gap;
+            float row2Y = cardRect.yMax - PanelPadding - RowHeight;
+            float row1Y = row2Y - gap - RowHeight;
+
+            if (GUI.Button(new Rect(x, row1Y, buttonWidth, RowHeight), "Kill", _buttonStyle))
+            {
+                ServerExecuteKillPlayer(playerInfo.Player);
+                ShowNotification("Player", $"Killed {playerInfo.Name}", NotificationType.Success);
+            }
+
+            if (GUI.Button(new Rect(rightX, row1Y, buttonWidth, RowHeight), "Explode", _buttonStyle))
+            {
+                CreateServerSideExplosion(playerInfo.Player.transform.position, 100f, 5f);
+                ShowNotification("Player", $"Exploded {playerInfo.Name}", NotificationType.Success);
+            }
+
+            if (GUI.Button(new Rect(x, row2Y, buttonWidth, RowHeight), "Teleport To", _buttonStyle))
+            {
+                TeleportPlayer(playerInfo.Player.transform.position);
+                ShowNotification("Player", $"Teleported to {playerInfo.Name}", NotificationType.Success);
+            }
+
+            if (GUI.Button(new Rect(rightX, row2Y, buttonWidth, RowHeight), playerInfo.ExplodeLoop ? "Stop Loop" : "Loop", playerInfo.ExplodeLoop ? _itemSelectedStyle : _buttonStyle))
+            {
+                if (playerInfo.ExplodeLoop)
+                {
+                    StopExplodeLoop(playerInfo);
+                    ShowNotification("Player", $"Stopped explosion loop on {playerInfo.Name}", NotificationType.Info);
+                }
+                else
+                {
+                    playerInfo.ExplodeLoop = true;
+                    StartExplodeLoop(playerInfo);
+                    ShowNotification("Player", $"Started explosion loop on {playerInfo.Name}", NotificationType.Warning);
+                }
+            }
+        }
+
+        private void DrawLobbyActions(Rect rowRect)
+        {
+            const float spacing = 8f;
+            float width = (rowRect.width - spacing * 3f) / 4f;
+            Rect ButtonRect(int index) => new Rect(rowRect.x + index * (width + spacing), rowRect.y, width, rowRect.height);
+
+            if (GUI.Button(ButtonRect(0), "Kill All", _buttonStyle))
+            {
+                KillAllPlayersCommand(null);
+            }
+
+            if (GUI.Button(ButtonRect(1), "Explode All", _buttonStyle))
+            {
+                CreateExplosion(new string[] { "all", "99999999999999", "2" });
+            }
+
+            if (GUI.Button(ButtonRect(2), "Teleport All To Me", _buttonStyle))
+            {
+                TeleportAllPlayersToMe();
+            }
+
+            if (GUI.Button(ButtonRect(3), "Increase Lobby Size", _buttonStyle))
+            {
+                ApplyLobbyPatch();
+            }
+        }
+
+        private static void DrawTintedLabel(Rect rect, string text, GUIStyle style, Color tint)
+        {
+            Color originalColor = GUI.color;
+            GUI.color = originalColor * tint;
+            GUI.Label(rect, text, style);
+            GUI.color = originalColor;
+        }
+
+        private void DrawHealthBar(Rect rect, float fraction)
+        {
+            fraction = Mathf.Clamp01(fraction);
+            Color originalColor = GUI.color;
+
+            GUI.color = originalColor * new Color(0.25f, 0.25f, 0.3f);
+            SafeDrawTexture(rect, Texture2D.whiteTexture);
+
+            GUI.color = originalColor * Color.Lerp(_dangerColor, _secondaryAccentColor, fraction);
+            SafeDrawTexture(new Rect(rect.x, rect.y, rect.width * fraction, rect.height), Texture2D.whiteTexture);
+
+            GUI.color = originalColor;
         }
 
         private void RefreshOnlinePlayers()
@@ -1384,7 +1279,7 @@ namespace Modern_Cheat_Menu
                         ClientAddress = ipAddress,
                         Health = health,
                         IsLocal = isLocal,
-                        ExplodeLoop = false
+                        ExplodeLoop = _explodeLoopCoroutines.ContainsKey(player.GetInstanceID().ToString())
                     };
 
                     _onlinePlayers.Add(playerInfo);
@@ -1964,164 +1859,92 @@ namespace Modern_Cheat_Menu
         {
             try
             {
-                float windowWidth = _windowRect.width - 40f;
-                float windowHeight = _windowRect.height - 150f;
+                RefreshPlayersIfStale();
 
-                // ADDED: Current player coordinates - placed below the tabs, centered
-                var localPlayer = FindLocalPlayer();
-                Vector3 currentPos = Vector3.zero;
+                float contentWidth = _windowRect.width - ContentMargin * 2f;
+                const float locationsHeight = 212f; // Fits five full rows.
+                Rect locationsRect = new Rect(ContentMargin, _windowRect.height - ContentMargin - locationsHeight, contentWidth, locationsHeight);
+                Rect coordinatesRect = new Rect(ContentMargin, locationsRect.y - 10f - TwoRowPanelHeight, contentWidth, TwoRowPanelHeight);
+                Rect mapRect = new Rect(ContentMargin, ContentTop, contentWidth, coordinatesRect.y - 10f - ContentTop);
 
-                if (localPlayer != null)
+                if (DrawMap(mapRect, _teleportMapView, true, out var clickedPosition))
                 {
-                    currentPos = localPlayer.transform.position;
-
-                    // Create a style for coordinates
-                    GUIStyle coordStyle = new GUIStyle(_labelStyle);
-                    coordStyle.alignment = TextAnchor.MiddleCenter;
-                    coordStyle.fontSize = 14;
-                    coordStyle.fontStyle = FontStyle.Bold;
-
-                    // Draw position text directly below tabs
-                    Rect coordRect = new Rect(0, 90, _windowRect.width, 25);
-
-                    // Format the coordinate text
-                    string coordText = $"Current Position: X: {currentPos.x:F1}, Y: {currentPos.y:F1}, Z: {currentPos.z:F1}";
-
-                    // Draw the text centered
-                    GUI.Label(coordRect, coordText, coordStyle);
+                    TeleportToMapPosition(clickedPosition);
                 }
-
-                // Make the map smaller to accommodate coordinate controls in middle
-                float mapHeight = windowHeight * 0.45f; // Reduced from 0.6f
-                _mapRect = new Rect(20, 115, windowWidth, mapHeight);
-                GUI.Box(_mapRect, "", _panelStyle);
-
-                // Draw the map
-                DrawInteractiveMap(_mapRect);
-
-                // Check if we need to initialize the map - ADD AUTO LOADING
-                if (!_mapInitialized && !_isCapturingMap)
-                {
-                    // Start map capture automatically
-                    MelonCoroutines.Start(CaptureMapCoroutine());
-                    _isCapturingMap = true;
-                    LoggerInstance.Msg("Auto-starting map capture");
-                }
-
-                // MIDDLE SECTION - XYZ Controls
-                float middleSectionHeight = 80;
-                Rect middleSectionRect = new Rect(20, 115 + mapHeight + 10, windowWidth, middleSectionHeight);
-                GUI.Box(middleSectionRect, "", _panelStyle);
-
-                // X, Y, Z input fields
-                float inputY = middleSectionRect.y + 10;
-                var xField = DrawCoordinateField(middleSectionRect, inputY, 0, "X:", "teleport_x", currentPos.x);
-                var yField = DrawCoordinateField(middleSectionRect, inputY, 1, "Y:", "teleport_y", currentPos.y);
-                var zField = DrawCoordinateField(middleSectionRect, inputY, 2, "Z:", "teleport_z", currentPos.z);
-
-                // Button row
-                float buttonY = inputY + 35;
-                float buttonWidth = 150;
-                float buttonSpacing = 30;
-                float startX = middleSectionRect.x + (windowWidth - (buttonWidth * 2 + buttonSpacing)) / 2;
-
-                // Teleport button
-                if (GUI.Button(
-                    new Rect(startX, buttonY, buttonWidth, 25),
-                               "Teleport to Coordinates",
-                               _buttonStyle))
-                {
-                    try
-                    {
-                        float x = float.Parse(xField.Value);
-                        float y = float.Parse(yField.Value);
-                        float z = float.Parse(zField.Value);
-
-                        TeleportPlayer(new Vector3(x, y, z));
-                    }
-                    catch (Exception ex)
-                    {
-                        LoggerInstance.Error($"Error parsing coordinates: {ex.Message}");
-                        ShowNotification("Error", "Invalid coordinates", NotificationType.Error);
-                    }
-                }
-
-                // Update position button - simplified to use current coordinates directly
-                if (GUI.Button(
-                    new Rect(startX + buttonWidth + buttonSpacing, buttonY, buttonWidth, 25),
-                               "Use Current Position",
-                               _buttonStyle) && localPlayer != null)
-                {
-                    // Copy to input fields
-                    if (_textFields.TryGetValue("teleport_x", out var xF))
-                        xF.Value = currentPos.x.ToString("F1");
-
-                    if (_textFields.TryGetValue("teleport_y", out var yF))
-                        yF.Value = currentPos.y.ToString("F1");
-
-                    if (_textFields.TryGetValue("teleport_z", out var zF))
-                        zF.Value = currentPos.z.ToString("F1");
-
-                    ShowNotification("Position", "Current position updated in input fields", NotificationType.Info);
-                }
-
-                // Predefined teleports - takes bottom portion, now smaller with more space for the middle section
-                float teleportListHeight = windowHeight - mapHeight - middleSectionHeight - 40;
-                Rect teleportListRect = new Rect(20, middleSectionRect.y + middleSectionHeight + 10, windowWidth, teleportListHeight);
-                GUI.Box(teleportListRect, "", _panelStyle);
-
-                // Title and refresh button in single row
-                GUI.Label(
-                    new Rect(teleportListRect.x + 10, teleportListRect.y + 5, 200, 25),
-                          "Predefined Teleports",
-                          _commandLabelStyle ?? _labelStyle
-                );
-
-                // Refresh button
-                if (GUI.Button(
-                    new Rect(teleportListRect.x + teleportListRect.width - 100, teleportListRect.y + 5, 80, 25),
-                               "Refresh",
-                               _buttonStyle))
-                {
-                    InitializePredefinedTeleports();
-                    ShowNotification("Teleport", "Teleport locations refreshed", NotificationType.Info);
-                }
-
-                // Draw the predefined teleport buttons in a scrollable area - now smaller
-                float teleportButtonsY = teleportListRect.y + 35;
-                float teleportButtonsHeight = teleportListHeight - 45; // Leave space for header
-                Rect teleportButtonsRect = new Rect(
-                    teleportListRect.x + 10,
-                    teleportButtonsY,
-                    teleportListRect.width - 20,
-                    teleportButtonsHeight
-                );
-
-                // Add a scroll view for the teleport locations
-                _scrollPosition = GUI.BeginScrollView(
-                    teleportButtonsRect,
-                    _scrollPosition,
-                    new Rect(0, 0, teleportButtonsRect.width - 20, _predefinedTeleports.Count * 30)
-                );
-
-                int i = 0;
-                foreach (var teleport in _predefinedTeleports)
-                {
-                    Rect buttonRect = new Rect(5, i * 30, teleportButtonsRect.width - 30, 25);
-                    if (GUI.Button(buttonRect, teleport.Key, _buttonStyle))
-                    {
-                        TeleportPlayer(teleport.Value);
-                        ShowNotification("Teleport", $"Teleported to {teleport.Key}", NotificationType.Success);
-                    }
-                    i++;
-                }
-
-                GUI.EndScrollView();
+                DrawCoordinatesPanel(coordinatesRect);
+                DrawLocationsPanel(locationsRect);
             }
             catch (Exception ex)
             {
                 LoggerInstance.Error($"Error in DrawTeleportManager: {ex.Message}");
             }
+        }
+
+        private void DrawCoordinatesPanel(Rect panelRect)
+        {
+            GUI.Box(panelRect, "", _panelStyle);
+
+            var localPlayer = Il2CppScheduleOne.PlayerScripts.Player.Local;
+            Vector3 position = localPlayer != null ? localPlayer.transform.position : Vector3.zero;
+
+            float fieldsY = panelRect.y + PanelPadding;
+            var xField = DrawCoordinateField(panelRect, fieldsY, 0, "X:", "teleport_x", position.x);
+            var yField = DrawCoordinateField(panelRect, fieldsY, 1, "Y:", "teleport_y", position.y);
+            var zField = DrawCoordinateField(panelRect, fieldsY, 2, "Z:", "teleport_z", position.z);
+
+            float buttonsY = fieldsY + RowHeight + RowSpacing;
+            GUI.Label(new Rect(panelRect.x + PanelPadding, buttonsY, 400f, RowHeight), $"Current position: {position.x:F1}, {position.y:F1}, {position.z:F1}", _labelStyle);
+
+            if (DrawPanelButton(panelRect, buttonsY, "Teleport"))
+            {
+                if (float.TryParse(xField.Value, out float x) && float.TryParse(yField.Value, out float y) && float.TryParse(zField.Value, out float z))
+                    TeleportPlayer(new Vector3(x, y, z));
+                else
+                    ShowNotification("Error", "Invalid coordinates", NotificationType.Error);
+            }
+
+            if (DrawPanelButton(panelRect, buttonsY, "Use Current", 1) && localPlayer != null)
+            {
+                xField.Value = position.x.ToString("F1");
+                yField.Value = position.y.ToString("F1");
+                zField.Value = position.z.ToString("F1");
+            }
+        }
+
+        private void DrawLocationsPanel(Rect panelRect)
+        {
+            GUI.Box(panelRect, "", _panelStyle);
+            DrawPanelTitle(panelRect, "Locations");
+
+            if (DrawPanelButton(panelRect, panelRect.y + PanelPadding, "Refresh"))
+            {
+                InitializePredefinedTeleports();
+                ShowNotification("Teleport", "Teleport locations refreshed", NotificationType.Info);
+            }
+
+            const int columns = 2; // Wide enough for the longest location names.
+            const float spacing = 6f;
+            float listY = panelRect.y + PanelPadding + RowHeight + RowSpacing;
+            Rect listRect = new Rect(panelRect.x + PanelPadding, listY, panelRect.width - PanelPadding * 2f, panelRect.yMax - PanelPadding - listY);
+            float rowWidth = listRect.width - 20f; // Reserved for the scrollbar.
+            float buttonWidth = (rowWidth - spacing * (columns - 1)) / columns;
+            int rows = Mathf.CeilToInt((float)_predefinedTeleports.Count / columns);
+
+            _scrollPosition = GUI.BeginScrollView(listRect, _scrollPosition, new Rect(0f, 0f, rowWidth, Mathf.Max(rows * (RowHeight + spacing) - spacing, 0f)));
+
+            int index = 0;
+            foreach (var teleport in _predefinedTeleports)
+            {
+                Rect buttonRect = new Rect(index % columns * (buttonWidth + spacing), index / columns * (RowHeight + spacing), buttonWidth, RowHeight);
+                if (GUI.Button(buttonRect, teleport.Key, _buttonStyle))
+                {
+                    TeleportToLocation(teleport.Value);
+                    ShowNotification("Teleport", $"Teleported to {teleport.Key}", NotificationType.Success);
+                }
+                index++;
+            }
+
+            GUI.EndScrollView();
         }
 
         // Draws one of three equal columns: a label followed by its text field.

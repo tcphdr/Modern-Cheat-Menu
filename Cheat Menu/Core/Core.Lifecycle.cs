@@ -147,15 +147,8 @@ namespace Modern_Cheat_Menu
             // Update animations for menu
             if (_uiVisible)
             {
-                // Menu animation
-                _menuAnimationTime += Time.deltaTime * (_enableAnimations ? 1.0f : 10.0f);
-                if (_menuAnimationTime > 1.0f)
-                    _menuAnimationTime = 1.0f;
-
-                // Update fade in animation
-                _fadeInProgress += Time.deltaTime * 5f; // Adjust speed as needed
-                if (_fadeInProgress > 1.0f)
-                    _fadeInProgress = 1.0f;
+                // Fade in over 0.2 seconds, or appear at once with animations off.
+                _fadeInProgress = _enableAnimations ? Mathf.Min(_fadeInProgress + Time.deltaTime * 5f, 1f) : 1f;
 
                 // Update tooltip timer
                 if (_showTooltip)
@@ -166,80 +159,13 @@ namespace Modern_Cheat_Menu
                         _showTooltip = true;
                     }
                 }
-
-                // Update button hover animations
-                List<string> keysToRemove = new List<string>();
-                foreach (var key in _buttonHoverAnimations.Keys)
-                {
-                    float value = _buttonHoverAnimations[key];
-                    if (value > 0)
-                    {
-                        value -= Time.deltaTime * 4f;
-                        if (value <= 0)
-                        {
-                            value = 0;
-                            keysToRemove.Add(key);
-                        }
-                        _buttonHoverAnimations[key] = value;
-                    }
-                }
-
-                // Clean up completed animations
-                foreach (var key in keysToRemove)
-                {
-                    _buttonHoverAnimations.Remove(key);
-                }
-
-                // Update toggle animations
-                keysToRemove.Clear();
-                foreach (var key in _toggleAnimations.Keys)
-                {
-                    bool isOn = false;
-
-                    // Determine if toggle is on based on key
-                    if (key == "Godmode")
-                        isOn = _playerGodmodeEnabled;
-                    else if (key == "NeverWanted")
-                        isOn = _playerNeverWantedEnabled;
-                    else if (key == "FreeCamera")
-                        isOn = _freeCamEnabled;
-
-                    float targetValue = isOn ? 1.0f : 0.0f;
-                    float currentValue = _toggleAnimations[key];
-
-                    if (currentValue != targetValue)
-                    {
-                        if (isOn)
-                            currentValue += Time.deltaTime * 4f;
-                        else
-                            currentValue -= Time.deltaTime * 4f;
-
-                        currentValue = Mathf.Clamp01(currentValue);
-                        _toggleAnimations[key] = currentValue;
-
-                        if (currentValue == targetValue)
-                            keysToRemove.Add(key);
-                    }
-                }
-
-                // Clean up completed animations
-                foreach (var key in keysToRemove)
-                {
-                    _toggleAnimations.Remove(key);
-                }
-
-                // Update notification animations
-                UpdateNotifications();
             }
             else
             {
-                // Reset menu animation when hidden
-                _menuAnimationTime = 0f;
                 _fadeInProgress = 0f;
-
-                // Update notification animations even when menu is hidden
-                UpdateNotifications();
             }
+
+            UpdateNotifications();
 
             // Key capture logic for settings
             if (_isCapturingKey && Input.anyKeyDown)
@@ -269,7 +195,7 @@ namespace Modern_Cheat_Menu
                 _settingsCategory = MelonPreferences.CreateCategory("CheatMenu_Settings");
                 _uiScaleEntry = _settingsCategory.CreateEntry("UIScale", 1.0f, "UI Scale", "Scale factor for the cheat menu UI");
                 _uiOpacityEntry = _settingsCategory.CreateEntry("UIOpacity", 0.95f, "UI Opacity", "Opacity level for the cheat menu UI");
-                _enableAnimationsEntry = _settingsCategory.CreateEntry("EnableAnimations", true, "Enable Animations", "Toggle animations in the cheat menu");
+                _enableAnimationsEntry = _settingsCategory.CreateEntry("EnableAnimations", true, "Enable Animations", "Fade in the menu, and fade and slide notifications");
                 _explosionEnabledEntry = _settingsCategory.CreateEntry("ExplosionEnabled", true, "Explosion At Crosshair", "Enable the explosion-at-crosshair keybind feature");
                 _menuPosXEntry = _settingsCategory.CreateEntry("MenuPosX", 20f, is_hidden: true);
                 _menuPosYEntry = _settingsCategory.CreateEntry("MenuPosY", 20f, is_hidden: true);

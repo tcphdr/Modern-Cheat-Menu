@@ -87,13 +87,6 @@ namespace Modern_Cheat_Menu
         private MelonPreferences_Entry<float> _menuPosXEntry;
         private MelonPreferences_Entry<float> _menuPosYEntry;
 
-        // Animation timers
-        private float _menuAnimationTime = 0f;
-        private Dictionary<string, float> _commandAnimations = new Dictionary<string, float>();
-        private Dictionary<string, float> _buttonHoverAnimations = new Dictionary<string, float>();
-        private Dictionary<string, float> _toggleAnimations = new Dictionary<string, float>();
-        private Dictionary<string, Vector2> _itemGridAnimations = new Dictionary<string, Vector2>();
-
         // Player booleans & shit
         private static bool _staticPlayerGodmodeEnabled = false;
         private bool _playerGodmodeEnabled = false;
@@ -157,6 +150,8 @@ namespace Modern_Cheat_Menu
         private GUIStyle _iconButtonActiveStyle;
         private GUIStyle _toggleButtonStyle;
         private GUIStyle _toggleButtonActiveStyle;
+        private GUIStyle _notificationTitleStyle;
+        private GUIStyle _notificationTextStyle;
         private GUIStyle _sliderStyle;
         private GUIStyle _sliderThumbStyle;
         private GUIStyle _inputFieldStyle;
@@ -165,7 +160,6 @@ namespace Modern_Cheat_Menu
         private GUIStyle _itemButtonStyle;
         private GUIStyle _itemSelectedStyle;
         private GUIStyle _closeButtonStyle;
-        private GUIStyle _statusStyle;
         private GUIStyle _panelStyle;
         private GUIStyle _contentStyle;
         private GUIStyle _separatorStyle;

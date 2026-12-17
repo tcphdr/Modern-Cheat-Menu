@@ -135,11 +135,12 @@ namespace Modern_Cheat_Menu
         private Texture2D _sliderThumbTexture;
         private Texture2D _sliderTrackTexture;
         private Texture2D _inputFieldTexture;
+        private Texture2D _inputFieldFocusedTexture;
+        private Texture2D _clearTexture;
         private Texture2D _headerTexture;
         private Texture2D _categoryTabTexture;
         private Texture2D _categoryTabActiveTexture;
         private Texture2D _checkmarkTexture;
-        private Texture2D _settingsIconTexture;
         private Texture2D _closeIconTexture;
         private Texture2D _glowTexture;
         private GUIStyle _labelStyle;
@@ -148,13 +149,13 @@ namespace Modern_Cheat_Menu
         // Styles
         private GUIStyle _windowStyle;
         private GUIStyle _titleStyle;
-        private GUIStyle _headerStyle;
         private GUIStyle _subHeaderStyle;
         private GUIStyle _categoryButtonStyle;
         private GUIStyle _categoryButtonActiveStyle;
         private GUIStyle _commandLabelStyle;
         private GUIStyle _buttonStyle;
         private GUIStyle _iconButtonStyle;
+        private GUIStyle _iconButtonActiveStyle;
         private GUIStyle _toggleButtonStyle;
         private GUIStyle _toggleButtonActiveStyle;
         private GUIStyle _sliderStyle;
@@ -167,6 +168,7 @@ namespace Modern_Cheat_Menu
         private GUIStyle _closeButtonStyle;
         private GUIStyle _statusStyle;
         private GUIStyle _panelStyle;
+        private GUIStyle _contentStyle;
         private GUIStyle _separatorStyle;
 
         // Colors
@@ -179,6 +181,16 @@ namespace Modern_Cheat_Menu
         private Color _textColor = new Color(0.9f, 0.9f, 0.9f);
         private Color _dimTextColor = new Color(0.7f, 0.7f, 0.75f);
         private Color _headerColor = new Color(0.15f, 0.15f, 0.2f, 0.8f);
+        private Color _borderColor = new Color(0.22f, 0.22f, 0.3f, 0.95f);
+        private Color _inputFieldColor = new Color(0.05f, 0.05f, 0.08f, 1f);
+
+        // Layout, in pixels. Corner radii double as the 9-slice borders of the matching styles.
+        private const float HeaderHeight = 40f;
+        private const float HeaderButtonSize = 28f;
+        private const int IconSize = 18;
+        private const int WindowRadius = 10;
+        private const int PanelRadius = 8;
+        private const int ControlRadius = 6;
 
         // Item manager state
         private string _itemSearchText = "";

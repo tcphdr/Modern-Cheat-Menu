@@ -123,7 +123,7 @@ namespace Modern_Cheat_Menu
 
                 // Background
                 GUI.color = new Color(1, 1, 1, notification.Alpha);
-                GUI.Box(notifRect, "");
+                GUI.Box(notifRect, "", _panelStyle ?? GUI.skin.box);
 
                 // Content
                 GUILayout.BeginArea(notifRect);

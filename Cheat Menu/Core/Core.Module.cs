@@ -123,13 +123,12 @@ namespace Modern_Cheat_Menu
         private Texture2D _buttonNormalTexture;
         private Texture2D _buttonHoverTexture;
         private Texture2D _buttonActiveTexture;
-        private Texture2D _toggleOnTexture;
-        private Texture2D _toggleOffTexture;
         private Texture2D _sliderThumbTexture;
         private Texture2D _sliderTrackTexture;
         private Texture2D _inputFieldTexture;
         private Texture2D _inputFieldFocusedTexture;
         private Texture2D _clearTexture;
+        private Texture2D _markerTexture;
         private Texture2D _headerTexture;
         private Texture2D _categoryTabTexture;
         private Texture2D _categoryTabActiveTexture;
@@ -148,8 +147,10 @@ namespace Modern_Cheat_Menu
         private GUIStyle _buttonStyle;
         private GUIStyle _iconButtonStyle;
         private GUIStyle _iconButtonActiveStyle;
-        private GUIStyle _toggleButtonStyle;
-        private GUIStyle _toggleButtonActiveStyle;
+        private GUIStyle _cardTitleStyle;
+        private GUIStyle _cardTextStyle;
+        private GUIStyle _markerLabelStyle;
+        private GUIStyle _mapHintStyle;
         private GUIStyle _notificationTitleStyle;
         private GUIStyle _notificationTextStyle;
         private GUIStyle _sliderStyle;
@@ -239,25 +240,7 @@ namespace Modern_Cheat_Menu
         // Packaging item IDs, listed in the held item panel.
         private static readonly string[] PackageTypes = { "baggie", "jar", "brick" };
 
-        private GameObject mapTeleportObject;
-        private Texture2D _mapTexture;
-        private EMapRegion _hoveredRegion = EMapRegion.Downtown; // Default value
-        private Dictionary<EMapRegion, Color> _regionColors = new Dictionary<EMapRegion, Color>();
-        private Dictionary<EMapRegion, Rect> _regionRects = new Dictionary<EMapRegion, Rect>();
         private Dictionary<string, Vector3> _predefinedTeleports = new Dictionary<string, Vector3>();
-        private Rect _mapRect;
-        private Vector2 _lastClickPosition = Vector2.zero;
-        private Vector2 _dragStartOffset;
-        private Vector2 _dragStartPos;
-        private Vector2 _mapPanOffset = Vector2.zero;
-        private bool _mapInitialized = false;
-        private bool _isCapturingMap = false;
-        private bool _isDraggingMap = false;
-        private float _mapZoom = 1.0f;
-        private float _maxZoom = 2.5f;
-        private bool _mapBoundsResolved = false;
-        private Vector3 _mapOriginWorld = Vector3.zero;
-        private Vector3 _mapEdgeWorld = Vector3.zero;
         private static bool _drawTextureStubbed = false;
         private readonly Dictionary<Texture, GUIStyle> _textureStyles = new Dictionary<Texture, GUIStyle>();
 

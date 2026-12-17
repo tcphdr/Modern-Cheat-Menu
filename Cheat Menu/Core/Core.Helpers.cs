@@ -148,28 +148,6 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        private Color GetUniqueColor(string identifier)
-        {
-            if (string.IsNullOrEmpty(identifier))
-                return Color.gray;
-
-            // If the player is local, use green
-            var localPlayer = FindLocalPlayer();
-            if (localPlayer != null && localPlayer.name.Contains(identifier))
-                return new Color(0.2f, 0.8f, 0.2f); // Green
-
-                // Hash the identifier to create a consistent color
-                int hash = 0;
-            foreach (char c in identifier)
-            {
-                hash = (hash * 31) + c;
-            }
-
-            // Use the hash to create a HSV color with consistent saturation and value
-            float hue = (hash % 360) / 360f;
-            return Color.HSVToRGB(hue, 0.8f, 0.8f);
-        }
-
         private string GetDisplayNameFromId(string itemId)
         {
             // Find the display name that corresponds to the item ID
@@ -300,20 +278,6 @@ namespace Modern_Cheat_Menu
             }
             catch { }
             return false;
-        }
-
-        private EMapRegion GetRegionAtPosition(Vector2 normalizedPos)
-        {
-            foreach (var regionPair in _regionRects)
-            {
-                if (regionPair.Value.Contains(normalizedPos))
-                {
-                    return regionPair.Key;
-                }
-            }
-
-            // No matching region found
-            return (EMapRegion)(-1);
         }
 
         private void GenerateDebugInfoCommand(string[] args)

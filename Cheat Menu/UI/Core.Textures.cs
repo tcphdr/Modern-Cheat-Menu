@@ -19,6 +19,7 @@ namespace Modern_Cheat_Menu
                 _inputFieldTexture = CreateRoundedTexture(ControlRadius, _inputFieldColor, _borderColor);
                 _inputFieldFocusedTexture = CreateRoundedTexture(ControlRadius, _inputFieldColor, _accentColor);
                 _clearTexture = CreateRoundedTexture(ControlRadius, Color.clear);
+                _markerTexture = CreateRoundedTexture(6, Color.white, Color.black);
                 _categoryTabTexture = _buttonNormalTexture;
                 _categoryTabActiveTexture = _buttonActiveTexture;
             }
@@ -95,11 +96,11 @@ namespace Modern_Cheat_Menu
             Texture2D[] textures =
             {
                 _backgroundTexture, _panelTexture, _buttonNormalTexture, _buttonHoverTexture,
-                _buttonActiveTexture, _toggleOnTexture, _toggleOffTexture, _sliderThumbTexture,
+                _buttonActiveTexture, _sliderThumbTexture,
                 _sliderTrackTexture, _inputFieldTexture, _headerTexture, _categoryTabTexture,
                 _categoryTabActiveTexture, _checkmarkTexture, _closeIconTexture,
                 _warningTexture, _settingsButtonTexture, _closeButtonTexture,
-                _inputFieldFocusedTexture, _clearTexture
+                _inputFieldFocusedTexture, _clearTexture, _markerTexture
             };
             foreach (Texture2D tex in textures)
                 if (tex != null)
@@ -192,6 +193,23 @@ namespace Modern_Cheat_Menu
                 _labelStyle.normal.textColor = _textColor;
                 _labelStyle.alignment = TextAnchor.MiddleLeft;
                 _labelStyle.padding = new RectOffset(5, 5, 2, 2);
+
+                // Player card styles. White, so DrawTintedLabel can color them.
+                _cardTextStyle = new GUIStyle(GUI.skin.label);
+                _cardTextStyle.fontSize = 11;
+                _cardTextStyle.normal.textColor = Color.white;
+                _cardTextStyle.alignment = TextAnchor.MiddleCenter;
+                _cardTextStyle.wordWrap = false;
+                _cardTextStyle.padding = UniformOffset(0);
+                _cardTitleStyle = new GUIStyle(_cardTextStyle);
+                _cardTitleStyle.fontSize = 13;
+                _cardTitleStyle.fontStyle = FontStyle.Bold;
+
+                // Map styles, tinted like the card styles.
+                _markerLabelStyle = new GUIStyle(_cardTextStyle);
+                _markerLabelStyle.fontStyle = FontStyle.Bold;
+                _mapHintStyle = new GUIStyle(_cardTextStyle);
+                _mapHintStyle.alignment = TextAnchor.UpperLeft;
 
                 // Notification styles
                 _notificationTextStyle = new GUIStyle(GUI.skin.label);

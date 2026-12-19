@@ -27,6 +27,26 @@ namespace Modern_Cheat_Menu
             }
         }
 
+        // Removes only this mod's prefix, leaving patches from other mods in place.
+        private void UnpatchMethod(Type targetType, string methodName)
+        {
+            try
+            {
+                var method = targetType.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+                if (method == null)
+                {
+                    LoggerInstance.Error($"Method {methodName} not found!");
+                    return;
+                }
+                _harmony.Unpatch(method, HarmonyPatchType.Prefix, _harmony.Id);
+            }
+            catch (Exception ex)
+            {
+                LoggerInstance.Error($"Error unpatching {methodName}: {ex.Message}");
+            }
+        }
+
         public override void OnInitializeMelon()
         {
             try
@@ -68,8 +88,8 @@ namespace Modern_Cheat_Menu
                 CreateButtonTextures();
                 ProtectUIResources();
                 CacheGameItems();
-                SubscribeToPlayerDeathEvent();
-                InitializePlayerMap();
+                if (!_awaitingLocalPlayer)
+                    MelonCoroutines.Start(SubscribeWhenPlayerSpawns());
 
                 _isInitialized = true;
 
@@ -126,15 +146,8 @@ namespace Modern_Cheat_Menu
             // Update animations for menu
             if (_uiVisible)
             {
-                // Menu animation
-                _menuAnimationTime += Time.deltaTime * (_enableAnimations ? 1.0f : 10.0f);
-                if (_menuAnimationTime > 1.0f)
-                    _menuAnimationTime = 1.0f;
-
-                // Update fade in animation
-                _fadeInProgress += Time.deltaTime * 5f; // Adjust speed as needed
-                if (_fadeInProgress > 1.0f)
-                    _fadeInProgress = 1.0f;
+                // Fade in over 0.2 seconds, or appear at once with animations off.
+                _fadeInProgress = _enableAnimations ? Mathf.Min(_fadeInProgress + Time.deltaTime * 5f, 1f) : 1f;
 
                 // Update tooltip timer
                 if (_showTooltip)
@@ -145,80 +158,13 @@ namespace Modern_Cheat_Menu
                         _showTooltip = true;
                     }
                 }
-
-                // Update button hover animations
-                List<string> keysToRemove = new List<string>();
-                foreach (var key in _buttonHoverAnimations.Keys)
-                {
-                    float value = _buttonHoverAnimations[key];
-                    if (value > 0)
-                    {
-                        value -= Time.deltaTime * 4f;
-                        if (value <= 0)
-                        {
-                            value = 0;
-                            keysToRemove.Add(key);
-                        }
-                        _buttonHoverAnimations[key] = value;
-                    }
-                }
-
-                // Clean up completed animations
-                foreach (var key in keysToRemove)
-                {
-                    _buttonHoverAnimations.Remove(key);
-                }
-
-                // Update toggle animations
-                keysToRemove.Clear();
-                foreach (var key in _toggleAnimations.Keys)
-                {
-                    bool isOn = false;
-
-                    // Determine if toggle is on based on key
-                    if (key == "Godmode")
-                        isOn = _playerGodmodeEnabled;
-                    else if (key == "NeverWanted")
-                        isOn = _playerNeverWantedEnabled;
-                    else if (key == "FreeCamera")
-                        isOn = _freeCamEnabled;
-
-                    float targetValue = isOn ? 1.0f : 0.0f;
-                    float currentValue = _toggleAnimations[key];
-
-                    if (currentValue != targetValue)
-                    {
-                        if (isOn)
-                            currentValue += Time.deltaTime * 4f;
-                        else
-                            currentValue -= Time.deltaTime * 4f;
-
-                        currentValue = Mathf.Clamp01(currentValue);
-                        _toggleAnimations[key] = currentValue;
-
-                        if (currentValue == targetValue)
-                            keysToRemove.Add(key);
-                    }
-                }
-
-                // Clean up completed animations
-                foreach (var key in keysToRemove)
-                {
-                    _toggleAnimations.Remove(key);
-                }
-
-                // Update notification animations
-                UpdateNotifications();
             }
             else
             {
-                // Reset menu animation when hidden
-                _menuAnimationTime = 0f;
                 _fadeInProgress = 0f;
-
-                // Update notification animations even when menu is hidden
-                UpdateNotifications();
             }
+
+            UpdateNotifications();
 
             // Key capture logic for settings
             if (_isCapturingKey && Input.anyKeyDown)
@@ -248,10 +194,7 @@ namespace Modern_Cheat_Menu
                 _settingsCategory = MelonPreferences.CreateCategory("CheatMenu_Settings");
                 _uiScaleEntry = _settingsCategory.CreateEntry("UIScale", 1.0f, "UI Scale", "Scale factor for the cheat menu UI");
                 _uiOpacityEntry = _settingsCategory.CreateEntry("UIOpacity", 0.95f, "UI Opacity", "Opacity level for the cheat menu UI");
-                _enableAnimationsEntry = _settingsCategory.CreateEntry("EnableAnimations", true, "Enable Animations", "Toggle animations in the cheat menu");
-                _enableGlowEntry = _settingsCategory.CreateEntry("EnableGlow", true, "Enable Glow Effects", "Toggle glow effects in the cheat menu");
-                _enableBlurEntry = _settingsCategory.CreateEntry("EnableBlur", true, "Enable Background Blur", "Toggle background blur in the cheat menu");
-                _darkThemeEntry = _settingsCategory.CreateEntry("DarkTheme", true, "Dark Theme", "Use dark theme for the cheat menu");
+                _enableAnimationsEntry = _settingsCategory.CreateEntry("EnableAnimations", true, "Enable Animations", "Fade in the menu, and fade and slide notifications");
                 _explosionEnabledEntry = _settingsCategory.CreateEntry("ExplosionEnabled", true, "Explosion At Crosshair", "Enable the explosion-at-crosshair keybind feature");
                 _menuPosXEntry = _settingsCategory.CreateEntry("MenuPosX", 20f, is_hidden: true);
                 _menuPosYEntry = _settingsCategory.CreateEntry("MenuPosY", 20f, is_hidden: true);
@@ -272,9 +215,6 @@ namespace Modern_Cheat_Menu
                 _uiScale = _uiScaleEntry.Value;
                 _uiOpacity = _uiOpacityEntry.Value;
                 _enableAnimations = _enableAnimationsEntry.Value;
-                _enableGlow = _enableGlowEntry.Value;
-                _enableBlur = _enableBlurEntry.Value;
-                _darkTheme = _darkThemeEntry.Value;
                 _explosionAtCrosshairEnabled = _explosionEnabledEntry.Value;
                 if (_menuPosXEntry != null && _menuPosYEntry != null)
                 {
@@ -285,15 +225,6 @@ namespace Modern_Cheat_Menu
                 else
                 {
                     LoggerInstance.Error("Menu position entries are null! Cannot load position.");
-                }
-                if (_windowRect.x < 0 || _windowRect.x > Screen.width - 100 || _windowRect.y < 0 || _windowRect.y > Screen.height - 100)
-                {
-                    LoggerInstance.Error($"Menu position out of bounds! Debug info:");
-                    LoggerInstance.Error($"Screen resolution: {Screen.width}x{Screen.height}, DPI: {Screen.dpi}");
-                    LoggerInstance.Error($"Saved position: X={_windowRect.x}, Y={_windowRect.y}, Width={_windowRect.width}, Height={_windowRect.height}");
-                    _windowRect.x = (Screen.width - _windowRect.width) / 2;
-                    _windowRect.y = (Screen.height - _windowRect.height) / 2;
-                    LoggerInstance.Msg($"Repositioned menu to center: X={_windowRect.x}, Y={_windowRect.y}");
                 }
                 UpdateKeybinds();
             }
@@ -310,9 +241,6 @@ namespace Modern_Cheat_Menu
                 _uiScaleEntry.Value = _uiScale;
                 _uiOpacityEntry.Value = _uiOpacity;
                 _enableAnimationsEntry.Value = _enableAnimations;
-                _enableGlowEntry.Value = _enableGlow;
-                _enableBlurEntry.Value = _enableBlur;
-                _darkThemeEntry.Value = _darkTheme;
                 _explosionEnabledEntry.Value = _explosionAtCrosshairEnabled;
                 _settingsCategory.SaveToFile();
                 _keybindCategory.SaveToFile();
@@ -536,28 +464,35 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        private void SubscribeToPlayerDeathEvent()
+        private bool _awaitingLocalPlayer;
+
+        // The local player can spawn after the scene has finished loading.
+        private IEnumerator SubscribeWhenPlayerSpawns()
+        {
+            _awaitingLocalPlayer = true;
+            while (Il2CppScheduleOne.PlayerScripts.Player.Local == null)
+            {
+                yield return new WaitForSeconds(0.5f);
+            }
+            _awaitingLocalPlayer = false;
+
+            SubscribeToPlayerDeathEvent(Il2CppScheduleOne.PlayerScripts.Player.Local);
+        }
+
+        private void SubscribeToPlayerDeathEvent(Il2CppScheduleOne.PlayerScripts.Player localPlayer)
         {
             try
             {
-                var localPlayer = FindLocalPlayer();
-                if (localPlayer != null)
+                var playerHealth = GetPlayerHealth(localPlayer);
+                if (playerHealth != null && playerHealth.onDie != null)
                 {
-                    var playerHealth = GetPlayerHealth(localPlayer);
-                    if (playerHealth != null && playerHealth.onDie != null)
-                    {
-                        // Create a Unity action that will be called when the player dies
-                        playerHealth.onDie.AddListener(new Action(OnPlayerDeath));
-                        LoggerInstance.Msg("Successfully subscribed to player death event");
-                    }
-                    else
-                    {
-                        LoggerInstance.Error("Player health or onDie event is null");
-                    }
+                    // Create a Unity action that will be called when the player dies
+                    playerHealth.onDie.AddListener(new Action(OnPlayerDeath));
+                    LoggerInstance.Msg("Successfully subscribed to player death event");
                 }
                 else
                 {
-                    LoggerInstance.Error("Local player not found for death event subscription");
+                    LoggerInstance.Error("Player health or onDie event is null");
                 }
             }
             catch (Exception ex)
@@ -571,8 +506,15 @@ namespace Modern_Cheat_Menu
             // Disable freecam on death.
             if (_freeCamEnabled)
             {
-                togglePlayerControllable(true);
                 _freeCamEnabled = false;
+
+                // On death the game leaves free camera, then locks movement. Leaving it again would unlock the dead player.
+                var camera = Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance;
+                if (camera != null && camera.FreeCamEnabled)
+                {
+                    camera.SetFreeCam(false, false);
+                    Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = false;
+                }
             }
 
             // Close the menu if it's open.
@@ -581,7 +523,6 @@ namespace Modern_Cheat_Menu
                 ToggleUI(false);
             }
 
-            _needsStyleRecreation = true;
             _needsStyleRecreation = true;
         }
     }

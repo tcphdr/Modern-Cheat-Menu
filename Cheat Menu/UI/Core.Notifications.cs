@@ -11,6 +11,8 @@ namespace Modern_Cheat_Menu
         private List<Notification> _activeNotifications = new List<Notification>();
         private float _notificationDisplayTime = 3f;
         private float _notificationFadeTime = 0.5f;
+        private const float NotificationWidth = 300f;
+        private const float NotificationHeight = 68f;
 
         public enum NotificationType
         {
@@ -65,7 +67,7 @@ namespace Modern_Cheat_Menu
                 float elapsed = Time.realtimeSinceStartup - notification.Time;
 
                 // Fade in
-                if (elapsed < 0.3f)
+                if (_enableAnimations && elapsed < 0.3f)
                 {
                     notification.Alpha = Mathf.Lerp(0, 1, elapsed / 0.3f);
                 }
@@ -75,7 +77,7 @@ namespace Modern_Cheat_Menu
                     notification.Alpha = 1f;
                 }
                 // Fade out
-                else if (elapsed < _notificationDisplayTime + _notificationFadeTime)
+                else if (_enableAnimations && elapsed < _notificationDisplayTime + _notificationFadeTime)
                 {
                     notification.Alpha = Mathf.Lerp(1, 0, (elapsed - _notificationDisplayTime) / _notificationFadeTime);
                 }
@@ -87,10 +89,10 @@ namespace Modern_Cheat_Menu
                 }
 
                 // Update position
-                float targetY = Screen.height - 100 - (i * 70);
-                if (notification.PositionY == 0)
+                float targetY = Screen.height - 100 - i * (NotificationHeight + 10f);
+                if (notification.PositionY == 0 || !_enableAnimations)
                 {
-                    // Initial position
+                    // Initial position, or no slide with animations off
                     notification.PositionY = targetY;
                 }
                 else
@@ -108,35 +110,25 @@ namespace Modern_Cheat_Menu
             if (_activeNotifications.Count == 0)
                 return;
 
-            GUIStyle notifStyle = _statusStyle ?? GUI.skin.box;
-            if (notifStyle == null)
+            if (_notificationTitleStyle == null || _notificationTextStyle == null)
                 return;
 
             foreach (var notification in _activeNotifications)
             {
-                Rect notifRect = new Rect(
-                    Screen.width - 320f,
-                    notification.PositionY,
-                    300f,
-                    60f
-                );
+                Rect notifRect = new Rect(Screen.width - NotificationWidth - 20f, notification.PositionY, NotificationWidth, NotificationHeight);
 
-                // Background
                 GUI.color = new Color(1, 1, 1, notification.Alpha);
-                GUI.Box(notifRect, "");
+                GUI.Box(notifRect, "", _panelStyle ?? GUI.skin.box);
 
-                // Content
-                GUILayout.BeginArea(notifRect);
+                // Center the title and message vertically as one block, since messages can wrap.
+                const float padding = 14f;
+                const float titleHeight = 20f;
+                float width = notifRect.width - padding * 2f;
+                float messageHeight = Mathf.Min(_notificationTextStyle.CalcHeight(new GUIContent(notification.Message), width), notifRect.height - titleHeight - 12f);
+                float y = notifRect.y + (notifRect.height - titleHeight - messageHeight) / 2f;
 
-                // Header
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(notification.Title, GUILayout.Width(280));
-                GUILayout.EndHorizontal();
-
-                // Message
-                GUILayout.Label(notification.Message);
-
-                GUILayout.EndArea();
+                GUI.Label(new Rect(notifRect.x + padding, y, width, titleHeight), notification.Title, _notificationTitleStyle);
+                GUI.Label(new Rect(notifRect.x + padding, y + titleHeight, width, messageHeight), notification.Message, _notificationTextStyle);
 
                 GUI.color = Color.white;
             }

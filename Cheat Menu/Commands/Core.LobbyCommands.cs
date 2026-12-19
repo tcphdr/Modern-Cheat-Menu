@@ -45,19 +45,46 @@ namespace Modern_Cheat_Menu
         private IEnumerator ExplodeLoopRoutine(OnlinePlayerInfo playerInfo)
         {
             string playerKey = playerInfo.Player.GetInstanceID().ToString();
+            Vector3 lastPosition = playerInfo.Player.transform.position;
+            Vector3? respawnPosition = null;
+            float watchFrom = 0f;
+            bool respawning = false;
 
             while (playerInfo.ExplodeLoop && playerInfo.Player != null)
             {
-                try
+                Vector3 position = playerInfo.Player.transform.position;
+                bool isDead = playerInfo.Health != null && !playerInfo.Health.IsAlive;
+
+                // Dying again during the respawn screens can leave the player without a cursor,
+                // so wait until they walk or 5 seconds pass. The jump to the respawn point doesn't count.
+                if (isDead || (respawning && Vector3.Distance(position, lastPosition) > 5f))
                 {
-                    // Create explosion at player position
-                    Vector3 explosionPosition = playerInfo.Player.transform.position;
-                    CreateServerSideExplosion(explosionPosition, 99999999999999f, 2f);
+                    respawning = true;
+                    respawnPosition = null;
+                    watchFrom = Time.time + 1f;
                 }
-                catch (Exception ex)
+                else if (respawning)
                 {
-                    LoggerInstance.Error($"Error in explosion loop: {ex.Message}");
+                    if (Time.time >= watchFrom)
+                    {
+                        respawnPosition ??= position;
+                        Vector3 walked = position - respawnPosition.Value;
+                        walked.y = 0f;
+                        respawning = walked.magnitude < 0.5f && Time.time < watchFrom + 4f;
+                    }
                 }
+                else
+                {
+                    try
+                    {
+                        CreateServerSideExplosion(position, 99999999999999f, 2f);
+                    }
+                    catch (Exception ex)
+                    {
+                        LoggerInstance.Error($"Error in explosion loop: {ex.Message}");
+                    }
+                }
+                lastPosition = position;
 
                 // Wait before next explosion
                 yield return new WaitForSeconds(0.09f);
@@ -468,89 +495,35 @@ namespace Modern_Cheat_Menu
                     return;
                 }
 
+                if (!localPlayer.IsServer)
+                {
+                    ShowNotification("Teleport", "Only the host can teleport other players", NotificationType.Warning);
+                    return;
+                }
+
                 Vector3 myPosition = localPlayer.transform.position;
-                int teleportCount = 0;
+                int teleported = 0;
+                int skipped = 0;
 
                 foreach (var playerInfo in _onlinePlayers)
                 {
                     if (playerInfo == null || playerInfo.Player == null || playerInfo.IsLocal)
                         continue;
 
-                    try
-                    {
-
-                        // Method 1: Try using SetTransform component
-                        var setTransform = playerInfo.Player.GetComponent<Il2CppScheduleOne.DevUtilities.SetTransform>();
-                        if (setTransform == null)
-                        {
-                            // Add the component if it doesn't exist
-                            setTransform = playerInfo.Player.gameObject.AddComponent<Il2CppScheduleOne.DevUtilities.SetTransform>();
-                        }
-
-                        if (setTransform != null)
-                        {
-                            // Slight random offset to avoid players stacking on top of each other
-                            Vector3 offset = new Vector3(
-                                UnityEngine.Random.Range(-1.5f, 1.5f),
-                                                         0,
-                                                         UnityEngine.Random.Range(-1.5f, 1.5f)
-                            );
-
-                            // Configure the SetTransform component
-                            setTransform.SetOnUpdate = true;
-                            setTransform.SetPosition = true;
-                            setTransform.LocalPosition = myPosition + offset;
-                            playerInfo.Player.Update();
-
-                            // Call Set to apply the transform immediately
-                            setTransform.Set();
-
-                            LoggerInstance.Msg($"Applied SetTransform to {playerInfo.Player.name}");
-                            teleportCount++;
-                        }
-                        else
-                        {
-                            // Fallback method: Try the PlayerMovement.Teleport method
-                            var playerMovement = playerInfo.Player.GetComponent<Il2CppScheduleOne.PlayerScripts.PlayerMovement>();
-                            if (playerMovement != null)
-                            {
-                                Vector3 offset = new Vector3(
-                                    UnityEngine.Random.Range(-1.5f, 1.5f),
-                                                             0,
-                                                             UnityEngine.Random.Range(-1.5f, 1.5f)
-                                );
-                                playerMovement.Teleport(myPosition + offset);
-                                LoggerInstance.Msg($"Used PlayerMovement.Teleport for {playerInfo.Player.name}");
-                                teleportCount++;
-                            }
-                            else
-                            {
-                                // Last resort: direct transform position modification
-                                Vector3 offset = new Vector3(
-                                    UnityEngine.Random.Range(-1.5f, 1.5f),
-                                                             0,
-                                                             UnityEngine.Random.Range(-1.5f, 1.5f)
-                                );
-                                playerInfo.Player.transform.position = myPosition + offset;
-                                LoggerInstance.Msg($"Used direct transform position for {playerInfo.Player.name}");
-                                teleportCount++;
-                            }
-                        }
-                    }
-                    catch (Exception playerEx)
-                    {
-                        LoggerInstance.Error($"Failed to teleport {playerInfo.Player.name}: {playerEx.Message}");
-                    }
+                    if (TryTeleportRemotePlayer(playerInfo.Player, GetPositionNear(myPosition)))
+                        teleported++;
+                    else
+                        skipped++;
                 }
 
-                if (teleportCount > 0)
-                {
-                    ShowNotification("Teleport", $"Teleported {teleportCount} players to your position", NotificationType.Success);
-                }
-                else
+                if (teleported == 0 && skipped == 0)
                 {
                     ShowNotification("Teleport", "No other players to teleport", NotificationType.Info);
+                    return;
                 }
+
+                string skippedText = skipped > 0 ? $", {skipped} skipped (dead, in a vehicle or still loading)" : "";
+                ShowNotification("Teleport", $"Teleported {teleported} player(s) to you{skippedText}", teleported > 0 ? NotificationType.Success : NotificationType.Warning);
             }
             catch (Exception ex)
             {
@@ -559,87 +532,38 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        private void TeleportTargetPlayer(Il2CppScheduleOne.PlayerScripts.Player targetPlayer, Vector3 position)
+        // Each client controls its own position, so moving a remote player's transform here only desyncs it.
+        // SetPlayerData_Client makes the target's own game teleport them. Null fields are left unchanged.
+        private bool TryTeleportRemotePlayer(Il2CppScheduleOne.PlayerScripts.Player target, Vector3 position)
         {
             try
             {
-                if (targetPlayer == null)
-                {
-                    LoggerInstance.Error("Target player is null!");
-                    ShowNotification("Error", "Target player not found", NotificationType.Error);
-                    return;
-                }
+                var health = GetPlayerHealth(target);
+                if (target.Connection == null || target.CurrentVehicle != null || health == null || !health.IsAlive)
+                    return false;
 
-                // Ensure position is valid
-                if (float.IsNaN(position.x) || float.IsNaN(position.y) || float.IsNaN(position.z) ||
-                    float.IsInfinity(position.x) || float.IsInfinity(position.y) || float.IsInfinity(position.z))
-                {
-                    LoggerInstance.Error("Invalid teleport position!");
-                    ShowNotification("Error", "Invalid teleport position", NotificationType.Error);
-                    return;
-                }
+                // Sending this with the intro unfinished would restart it.
+                var data = target.GetPlayerData();
+                if (data == null || !data.IntroCompleted)
+                    return false;
 
-                // Method 1: Try to get PlayerMovement from target player
-                var playerMovement = targetPlayer.GetComponent<Il2CppScheduleOne.PlayerScripts.PlayerMovement>();
-                if (playerMovement != null)
-                {
-                    // Direct call to the player's Teleport method
-                    LoggerInstance.Msg($"Teleporting {targetPlayer.name} using PlayerMovement.Teleport");
-                    playerMovement.Teleport(position);
-                    ShowNotification("Teleport", $"Teleported {targetPlayer.name} using movement teleport", NotificationType.Success);
-                    return;
-                }
-
-                // Method 2: Try to use teleport fields if available
-                try
-                {
-                    // Set player's teleport flag and position
-                    var teleportField = targetPlayer.GetType().GetField("teleport", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                    var teleportPosField = targetPlayer.GetType().GetField("teleportPosition", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-
-                    if (teleportField != null && teleportPosField != null)
-                    {
-                        // Set teleport flag to true
-                        teleportField.SetValue(targetPlayer, true);
-                        // Set teleport position
-                        teleportPosField.SetValue(targetPlayer, position);
-
-                        LoggerInstance.Msg($"Teleporting {targetPlayer.name} using teleport fields");
-                        ShowNotification("Teleport", $"Set teleport flag and position for {targetPlayer.name}", NotificationType.Success);
-                        return;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    LoggerInstance.Error($"Error accessing teleport fields: {ex.Message}");
-                }
-
-                // Method 3: As a last resort, try to directly set transform position
-                LoggerInstance.Msg($"Fallback: Directly setting {targetPlayer.name}'s position");
-                targetPlayer.transform.position = position;
-
-                // Try to force position sync if possible
-                var netObj = targetPlayer.GetComponent<Il2CppFishNet.Object.NetworkObject>();
-                if (netObj != null)
-                {
-                    // Try to call any transform dirty method
-                    var dirtyTransformMethod = netObj.GetType().GetMethods()
-                    .FirstOrDefault(m => m.Name.Contains("Transform") && m.Name.Contains("Dirty"));
-
-                    if (dirtyTransformMethod != null)
-                    {
-                        dirtyTransformMethod.Invoke(netObj, null);
-                        LoggerInstance.Msg("Called transform dirty method");
-                    }
-                }
-
-                ShowNotification("Teleport", $"Direct position set for {targetPlayer.name}", NotificationType.Success);
+                data.Position = position;
+                target.SetPlayerData_Client(target.Connection, new FullPlayerData(data, null, null, null, null));
+                return true;
             }
             catch (Exception ex)
             {
-                LoggerInstance.Error($"Error teleporting target player: {ex.Message}");
-                ShowNotification("Error", "Teleport failed: " + ex.Message, NotificationType.Error);
+                LoggerInstance.Error($"Failed to teleport {target.name}: {ex.Message}");
+                return false;
             }
+        }
+
+        // Small random offset so players don't stack, unless a wall is in the way.
+        private static Vector3 GetPositionNear(Vector3 position)
+        {
+            Vector3 offset = new Vector3(UnityEngine.Random.Range(-1.5f, 1.5f), 0, UnityEngine.Random.Range(-1.5f, 1.5f));
+            bool blocked = Physics.Raycast(new Ray(position, offset.normalized), out _, offset.magnitude + 0.5f);
+            return blocked ? position : position + offset;
         }
     }
 }

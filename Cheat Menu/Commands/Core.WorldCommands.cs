@@ -180,22 +180,23 @@ namespace Modern_Cheat_Menu
             }
         }
 
-        private void TeleportPlayer(Vector3 position)
+        // A player's position is the center of their body. Set alignFeet when the position is on the ground.
+        private void TeleportPlayer(Vector3 position, bool alignFeet = false)
         {
             try
             {
-                var localPlayer = FindLocalPlayer();
-                if (localPlayer == null)
+                var movement = Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance;
+                if (movement == null)
                 {
                     LoggerInstance.Error("Failed to find local player for teleportation!");
                     ShowNotification("Teleport", "Player not found", NotificationType.Error);
                     return;
                 }
 
-                // Directly set player position
-                localPlayer.transform.position = position;
+                movement.Teleport(position, alignFeet);
 
-                // Also update text fields with new position for reference
+                // Show where the player ended up, which is above the given position when aligning feet.
+                position = movement.Controller.transform.position;
                 if (_textFields.TryGetValue("teleport_x", out var xField))
                     xField.Value = position.x.ToString("F1");
                 if (_textFields.TryGetValue("teleport_y", out var yField))

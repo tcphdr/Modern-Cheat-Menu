@@ -50,7 +50,6 @@ global using Il2CppSteamworks;
 global using Il2CppNewtonsoft.Json;
 global using Il2CppNewtonsoft.Json.Linq;
 global using Il2CppNewtonsoft.Json.Converters;
-global using Il2CppFluffyUnderware.Curvy.Generator;
 global using static Il2CppScheduleOne.Console;
 global using static Il2CppScheduleOne.GameInput;
 global using static Il2CppSystem.Net.ServicePointManager;

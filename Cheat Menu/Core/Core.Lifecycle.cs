@@ -330,7 +330,7 @@ namespace Modern_Cheat_Menu
                 }
 
                 // Enumerate all items in the registry
-                foreach (var entry in registry.ItemDictionary)
+                foreach (var entry in registry._itemDictionary)
                 {
                     try
                     {
@@ -512,7 +512,8 @@ namespace Modern_Cheat_Menu
                 var camera = Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance;
                 if (camera != null && camera.FreeCamEnabled)
                 {
-                    camera.SetFreeCam(false, false);
+                    camera.ExitFreeCam();
+                    camera.SetCanLook(false);
                     Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = false;
                 }
             }

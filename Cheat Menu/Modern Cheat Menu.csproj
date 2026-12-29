@@ -45,12 +45,6 @@
                 <Reference Include="Assembly-CSharp">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Assembly-CSharp.dll</HintPath>
                 </Reference>
-                <Reference Include="Il2CppAeLa.EasyFeedback">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppAeLa.EasyFeedback.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppAeLa.EasyFeedback.InputSystemSupport">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppAeLa.EasyFeedback.InputSystemSupport.dll</HintPath>
-                </Reference>
                 <Reference Include="Il2CppAmplifyImpostors">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppAmplifyImpostors.dll</HintPath>
                 </Reference>
@@ -60,29 +54,14 @@
                 <Reference Include="Il2CppAstarPathfindingProject">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppAstarPathfindingProject.dll</HintPath>
                 </Reference>
-                <Reference Include="Il2CppBoxophobic.AtmosphericHeightFog.Runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppBoxophobic.AtmosphericHeightFog.Runtime.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppBoxophobic.Utils.Scripts">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppBoxophobic.Utils.Scripts.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppCinemachine">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppCinemachine.dll</HintPath>
-                </Reference>
                 <Reference Include="Il2Cppcom.rlabrecque.steamworks.net">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2Cppcom.rlabrecque.steamworks.net.dll</HintPath>
                 </Reference>
                 <Reference Include="Il2CppCorgiGodRays">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppCorgiGodRays.dll</HintPath>
                 </Reference>
-                <Reference Include="Il2CppEasyButtons">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppEasyButtons.dll</HintPath>
-                </Reference>
                 <Reference Include="Il2CppEdgegap">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppEdgegap.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppFishNet.Demos">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppFishNet.Demos.dll</HintPath>
                 </Reference>
                 <Reference Include="Il2CppFishNet.Runtime">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppFishNet.Runtime.dll</HintPath>
@@ -92,18 +71,6 @@
                 </Reference>
                 <Reference Include="Il2CppGameKit.Utilities">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppGameKit.Utilities.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppHBAO.Demo.Runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppHBAO.Demo.Runtime.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppHBAO.Demo.Universal.Runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppHBAO.Demo.Universal.Runtime.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppHBAO.Runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppHBAO.Runtime.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppHBAO.Universal.Runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppHBAO.Universal.Runtime.dll</HintPath>
                 </Reference>
                 <Reference Include="Il2CppHSVPicker">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppHSVPicker.dll</HintPath>
@@ -129,23 +96,14 @@
                 <Reference Include="Il2CppPathfinding.Poly2Tri">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppPathfinding.Poly2Tri.dll</HintPath>
                 </Reference>
-                <Reference Include="Il2CppRadiantGI">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppRadiantGI.dll</HintPath>
-                </Reference>
                 <Reference Include="Il2CppRootMotion">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppRootMotion.dll</HintPath>
                 </Reference>
                 <Reference Include="Il2CppRuntimePreviewGenerator.Runtime">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppRuntimePreviewGenerator.Runtime.dll</HintPath>
                 </Reference>
-                <Reference Include="Il2Cppsc.stylizedgrass.runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2Cppsc.stylizedgrass.runtime.dll</HintPath>
-                </Reference>
                 <Reference Include="Il2Cppsc.stylizedwater2.runtime">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2Cppsc.stylizedwater2.runtime.dll</HintPath>
-                </Reference>
-                <Reference Include="Il2CppStylizedWaterForURP">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppStylizedWaterForURP.dll</HintPath>
                 </Reference>
                 <Reference Include="Il2CppSystem.Configuration">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Il2CppSystem.Configuration.dll</HintPath>
@@ -216,14 +174,8 @@
                 <Reference Include="Unity.InputSystem.ForUI">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Unity.InputSystem.ForUI.dll</HintPath>
                 </Reference>
-                <Reference Include="Unity.InputSystem.RebindingUI">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Unity.InputSystem.RebindingUI.dll</HintPath>
-                </Reference>
                 <Reference Include="Unity.Mathematics">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Unity.Mathematics.dll</HintPath>
-                </Reference>
-                <Reference Include="Unity.Postprocessing.Runtime">
-                        <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Unity.Postprocessing.Runtime.dll</HintPath>
                 </Reference>
                 <Reference Include="Unity.RenderPipeline.Universal.ShaderLibrary">
                         <HintPath>$(GameDir)/MelonLoader/Il2CppAssemblies/Unity.RenderPipeline.Universal.ShaderLibrary.dll</HintPath>

@@ -16,19 +16,28 @@ namespace Modern_Cheat_Menu
                 // Close the menu.
                 ToggleUI(false);
 
+                var camera = Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance;
+
                 // Toggle player camera
-                if (Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance != null)
+                if (camera != null)
                 {
-                    Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance.SetCanLook(true);
+                    camera.SetCanLook(true);
                 }
 
                 // Toggle player movement
                 if (Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance != null)
                 {
-                    Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = false;
+                    Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.CanMove = !_freeCamEnabled;
                 }
 
-                Il2CppScheduleOne.PlayerScripts.PlayerCamera.Instance.SetFreeCam(_freeCamEnabled);
+                // Only switch when the game's state differs from ours.
+                if (camera.FreeCamEnabled != _freeCamEnabled)
+                {
+                    if (_freeCamEnabled)
+                        camera.EnterFreeCam();
+                    else
+                        camera.ExitFreeCam();
+                }
 
                 ShowNotification("Free Camera", _freeCamEnabled ? "Enabled" : "Disabled", _freeCamEnabled ? NotificationType.Success : NotificationType.Info);
             }
